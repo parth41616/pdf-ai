@@ -109,6 +109,7 @@ h2{font:800 22px/1.15 var(--font-head);margin:0;letter-spacing:-.02em}
 .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .status{margin:0;min-height:1.4em;font-size:14px;color:var(--muted)}
 .status.err{color:var(--danger)} .status.ok{color:var(--ok)}
+.dllink{display:inline-block;margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:600;text-decoration:none}
 .status.prog{padding:8px 10px;border-radius:10px;background:linear-gradient(90deg,var(--accent-soft) var(--p,0%),transparent var(--p,0%));transition:background .25s}
 .list{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -399,7 +400,7 @@ function selectField(label,options,val){
 function hexToRgb(hex){ const n=parseInt(hex.slice(1),16); return rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255); }
 
 /* ---------- saving ---------- */
-let dlCap;
+let dlCap,lastDlUrl=null;
 async function getDl(){
   if(dlCap!==undefined) return dlCap;
   try{ dlCap=(window.claude&&window.claude.use)?await window.claude.use('downloads'):null; }catch(e){ dlCap=null; }
@@ -424,12 +425,15 @@ async function save0(name,data){
   const url=URL.createObjectURL(blob);
   const a=h('a',{href:url,download:name});
   document.body.append(a); a.click(); a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),15000);
+  lastDlUrl=url; /* kept for a few minutes so the "tap here" link below can still save it */
+  setTimeout(()=>{ URL.revokeObjectURL(url); if(lastDlUrl===url) lastDlUrl=null; },600000);
   return true;
 }
 async function saveReport(status,name,data){
-  const ok=await save(name,data);
+  lastDlUrl=null; const ok=await save(name,data);
   setStatus(status,ok?'Done. Saved '+name:'Save cancelled.',ok?'ok':'');
+  /* some phone browsers block a download that starts after a long job: give a real tap target that always works */
+  if(ok&&lastDlUrl){ status.append(' ',h('a',{href:lastDlUrl,download:name,class:'dllink',text:'File did not download? Tap here to save it.'})); }
 }
 async function saveDoc(status,name,doc){
   const bytes=await doc.save();
