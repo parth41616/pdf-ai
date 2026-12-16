@@ -2100,28 +2100,32 @@ const dateFmt=x=>{ const o={day:'numeric',month:'short',year:'numeric'}; try{ re
 const planName=k=>t('plan_'+(k==='12m'?'1y':k));
 const fillT=(s,o)=>String(s).replace(/\{(\w+)\}/g,(m,k)=>k in o?o[k]:m);
 const ALL_FREE=true; // everything is free for everyone. Set to false to bring the paid plans back.
+const EDIT_LIMIT=true; // free users: 3 PDF edits per hour (until a paid plan is bought)
+function hasPlan(){ const n=Date.now(); return !!(lic&&n>=lic.iat&&n<=lic.exp); }
 function isPro(){ if(ALL_FREE) return true; const n=Date.now(); return !!(lic&&n>=lic.iat&&n<=lic.exp); }
 function recentEdits(){
   let a=[]; try{ a=JSON.parse(store.get('pdftb.edits')||'[]'); }catch(e){ a=[]; }
   const now=Date.now(); return a.filter(t=>typeof t==='number'&&t>now-3600000&&t<=now+60000);
 }
 function checkEditAllowed(){
-  if(isPro()) return;
+  if(EDIT_LIMIT?hasPlan():isPro()) return;
   const a=recentEdits();
   if(a.length>=FREE_EDITS){
     const mins=Math.max(1,Math.ceil((Math.min(...a)+3600000-Date.now())/60000));
-    throw new Error('You have used all '+FREE_EDITS+' free edits for this hour. Editing opens again in '+mins+' min. Get a plan to edit without limits.');
+    throw new Error('You have used all '+FREE_EDITS+' free edits for this hour. You can edit again in '+mins+' min. Other tools have no limit.');
   }
 }
 function recordEdit(){
-  if(isPro()) return;
+  if(EDIT_LIMIT?hasPlan():isPro()) return;
   const a=recentEdits(); a.push(Date.now()); store.set('pdftb.edits',JSON.stringify(a)); updateBadge();
 }
 function updateBadge(){
   const el=document.getElementById('plan-badge'); if(!el) return;
-  if(ALL_FREE){ el.hidden=true; return; }
-  el.classList.toggle('pro',isPro());
-  if(isPro()) el.textContent=fillT(t('badge_pro'),{plan:planName(lic.plan),date:dateFmt(lic.exp)});
+  if(ALL_FREE&&!EDIT_LIMIT){ el.hidden=true; return; }
+  el.hidden=false;
+  const pro=EDIT_LIMIT?hasPlan():isPro();
+  el.classList.toggle('pro',pro);
+  if(pro) el.textContent=fillT(t('badge_pro'),{plan:planName(lic.plan),date:dateFmt(lic.exp)});
   else el.textContent=fillT(t('badge_free'),{n:Math.max(0,FREE_EDITS-recentEdits().length),m:FREE_EDITS});
 }
 function b64uToBytes(s){
@@ -3002,8 +3006,8 @@ function bizPdfTool(btnText,ui,make,fileName){
     const status=h('p',{class:'status','aria-live':'polite'}); const u=ui();
     const btn=h('button',{class:'btn primary',type:'button',text:btnText});
     btn.addEventListener('click',()=>guarded(btn,status,async()=>{
-      checkEditAllowed(); const v=u.get(); setStatus(status,'Building…'); await tick();
-      const doc=await make(v,status); await saveDoc(status,fileName(v),doc); recordEdit();
+      const v=u.get(); setStatus(status,'Building…'); await tick();
+      const doc=await make(v,status); await saveDoc(status,fileName(v),doc);
     }));
     root.append(h('div',{class:'fields'},...u.els),...(u.more||[]),h('div',{class:'actions'},btn),status);
   };
@@ -3217,7 +3221,7 @@ function cardPreview(getDoc){
 function cardShell(root,make){
   const status=h('p',{class:'status','aria-live':'polite'}); let pv; const refresh=()=>pv&&pv.refresh(); const sp=make(refresh);
   pv=cardPreview(()=>sp.preview()); const btn=h('button',{class:'btn primary',type:'button',text:'Create PDF'});
-  btn.addEventListener('click',()=>guarded(btn,status,async()=>{ checkEditAllowed(); setStatus(status,'Building…'); await tick(); const doc=await sp.final(); await saveDoc(status,sp.name(),doc); recordEdit(); }));
+  btn.addEventListener('click',()=>guarded(btn,status,async()=>{ setStatus(status,'Building…'); await tick(); const doc=await sp.final(); await saveDoc(status,sp.name(),doc); recordEdit(); }));
   root.append(h('div',{class:'fields'},...sp.els),...(sp.more||[]),pv.el,h('div',{class:'actions'},btn),status,h('p',{class:'muted small',text:sp.tip}));
   root.addEventListener('input',refresh); root.addEventListener('change',refresh); refresh();
 }
@@ -3459,7 +3463,7 @@ TOOLS.bizform=(()=>{ const TYPES=[['text','Text box'],['multi','Big text box'],[
     const val=async()=>{ const rs=rows(); if(!rs.length) throw new Error('Add at least one field first.'); return make({title:ti.i.value.trim(),sub:lines(sub.i.value),color:col.get(),rows:rs}); };
     const pv=cardPreview(async()=>({doc:await val(),CW:595,scale:1.3,pages:2}));
     const btn=h('button',{class:'btn primary',type:'button',text:'Create fillable PDF'});
-    btn.addEventListener('click',()=>guarded(btn,status,async()=>{ checkEditAllowed(); const doc=await val(); await saveDoc(status,(cardClean(ti.i.value)==='card'?'form':cardClean(ti.i.value))+'.pdf',doc); recordEdit(); }));
+    btn.addEventListener('click',()=>guarded(btn,status,async()=>{ const doc=await val(); await saveDoc(status,(cardClean(ti.i.value)==='card'?'form':cardClean(ti.i.value))+'.pdf',doc); recordEdit(); }));
     root.append(h('div',{class:'fields'},ti.el,col.el,sub.el),h('p',{class:'cardsec',text:'Fields'}),box,chips,add,pv.el,h('div',{class:'actions'},btn),status,h('p',{class:'muted small',text:'Put "Half width" on two fields next to each other to get them side by side in one row, like Name and Phone. The PDF can be filled on a phone or computer and saved.'}));
     root.addEventListener('input',pv.refresh); root.addEventListener('change',pv.refresh); pv.refresh(); };
   return {title:'Digital Form Builder',desc:'Build a fillable PDF form: text boxes, big boxes, dates, drop-downs, round buttons and tick boxes. Put two fields side by side in one row. See the form as you build it.',build}; })();
