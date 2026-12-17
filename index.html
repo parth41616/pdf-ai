@@ -3873,6 +3873,7 @@ async function pdfDecrypt(bytes,password){
     if(++cnt%50===0) await tick();
   }
   if(encRef instanceof L.PDFRef) ctx.delete(encRef); delete ctx.trailerInfo.Encrypt;
+  { let mx=0; for(const [r] of ctx.enumerateIndirectObjects()) if(r.objectNumber>mx) mx=r.objectNumber; ctx.largestObjectNumber=mx; }
   return doc.save({useObjectStreams:false,addDefaultPage:false,updateFieldAppearances:false});
 }
 /* renders every page that can be drawn into a new PDF made of pictures */
