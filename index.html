@@ -437,7 +437,23 @@ async function saveReport(status,name,data){
   /* some phone browsers block a download that starts after a long job: give a real tap target that always works */
   if(ok&&lastDlUrl){ status.append(' ',h('a',{href:lastDlUrl,download:name,class:'dllink',text:'File did not download? Tap here to save it.'})); }
 }
+/* Remove page links that point to objects that no longer exist (left by form flatten or damaged files). Some strict viewers warn about them. */
+function tidyDoc(doc){
+  try{
+    const L=PDFLib, ctx=doc.context; const gone=r=>r instanceof L.PDFRef&&ctx.lookup(r)===undefined;
+    for(const pg of doc.getPages()){
+      const n=pg.node;
+      const an=n.get(L.PDFName.of('Annots'));
+      const arr=an instanceof L.PDFRef?ctx.lookup(an):an;
+      if(arr instanceof L.PDFArray){ for(let i=arr.size()-1;i>=0;i--){ if(gone(arr.get(i))) arr.remove(i); } }
+      const co=n.get(L.PDFName.of('Contents'));
+      if(gone(co)) n.delete(L.PDFName.of('Contents'));
+      else { const ca=co instanceof L.PDFRef?ctx.lookup(co):co; if(ca instanceof L.PDFArray){ for(let i=ca.size()-1;i>=0;i--){ if(gone(ca.get(i))) ca.remove(i); } } }
+    }
+  }catch(e){}
+}
 async function saveDoc(status,name,doc){
+  tidyDoc(doc);
   const bytes=await doc.save();
   await saveReport(status,name,pdfBlob(bytes));
   return bytes.length;

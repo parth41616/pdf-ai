@@ -1,6 +1,6 @@
 // pdf@ai service worker: makes the app open fast and work offline after the first visit.
 // Files are only cached in the browser. No PDF is ever stored here.
-const CACHE = 'pdfai-v65';
+const CACHE = 'pdfai-v66';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
