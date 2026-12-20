@@ -318,7 +318,7 @@ footer{color:var(--muted);font-size:13px}
   </header>
   <nav class="topbar" aria-label="Main">
     <button class="tb-btn" id="alltools" type="button" aria-expanded="false" aria-controls="mega"><span data-i="all_tools">All tools</span> <span class="car" aria-hidden="true">&#9662;</span></button>
-    <a href="#compress" data-i="t_compress">Compress</a><a href="#setsize" data-i="t_setsize">Set file size</a><a href="#editor" data-i="t_editor">Online PDF Edit</a><a href="#sign" data-i="t_sign">Text / Sign</a><a href="#jobs" data-i="t_jobs">Find jobs</a>
+    <a href="#compress" data-i="t_compress">Compress</a><a href="#setsize" data-i="t_setsize">Set file size</a><a href="#editor" data-i="t_editor">Online PDF Edit</a><a href="#sign" data-i="t_sign">Text / Sign</a><a href="#jobs" data-i="t_jobs">Find jobs</a><a href="#pricing" data-i="t_pricing">Pricing</a>
     <span class="sp"></span>
     <button class="tb-btn" id="langbtn" type="button" aria-haspopup="dialog" aria-label="Select language"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9S14.6 18.4 12 21c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg></button>
   </nav>
@@ -333,7 +333,6 @@ footer{color:var(--muted);font-size:13px}
     <div class="hero">
       <h2 class="hero-title" data-i="hero_title">Every PDF task, right on your device</h2>
       <p class="hero-sub2" data-i="hero_sub">Your PDF helper, right in your pocket</p>
-      <p class="hero-plans"><a class="btn" href="#pricing" data-i="see_pricing">See plans and pricing</a></p>
     </div>
     <div class="cats" id="home-cats"></div>
     <section class="guides" id="guides" aria-labelledby="guides-h"></section>
@@ -5084,7 +5083,7 @@ const HOME=[
   ['cat_biz','Business',['bizinvoice','bizquote','bizpo','bizsalary','bizresume','bizreport','bizid','bizvisit','bizagree','bizform','bizqr','bizbar']],
   ['cat_sec','Security',['unlock','secprotect','secredact','secsign','secverify','secexpiry','secaudit','secshare']],
   ['cat_special','Special',['scanauto','batch']],
-  ['cat_career','Career',['jobs','pricing']]
+  ['cat_career','Career',['jobs']]
 ];
 const plancard=()=>h('a',{class:'tcard plancard','data-g':'Account',href:'#plans'},h('span',{class:'thead'},h('span',{class:'ico','aria-hidden':'true',text:'\u2605'}),h('h4',{text:t('plans_pricing')})),h('p',{text:t('d_plans')}));
 const POPULAR=['compress','merge','split','pdf2word','setsize','sign'];
