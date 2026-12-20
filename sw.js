@@ -1,6 +1,6 @@
 // MASTER TOOL service worker: makes the app open fast and work offline after the first visit.
 // Files are only cached in the browser. No PDF is ever stored here.
-const CACHE = 'pdfai-v77';
+const CACHE = 'pdfai-v78';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
