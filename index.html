@@ -2090,18 +2090,17 @@ TOOLS.legal={title:'Privacy & Terms',desc:'How MASTER TOOL treats your files, th
 /* ---------- pricing (information page; payments are not switched on yet) ---------- */
 TOOLS.pricing={title:'Pricing',desc:'Everything is free right now. See the plans that will start later.',build(root){
   const plan=(title,price,per,note,points,cls,btn)=>h('div',{class:'plan'+(cls?' '+cls:'')},h('h3',{text:title}),h('div',{class:'price',text:price}),h('p',{class:'muted small',text:per}),...(note?[h('p',{class:'ptag',text:note})]:[]),h('ul',{},points.map(x=>h('li',{text:x}))),btn);
-  const soon=()=>h('button',{class:'btn',type:'button',disabled:true,text:'Coming soon'});
   const dayp=['Unlimited use of every tool for 24 hours','5 AI uses','No daily limits','No auto-renewal'];
   const prem=['Unlimited use of every tool','60 AI uses every month','No daily limits','Use on all your devices'];
   root.append(
     h('p',{class:'pbanner',text:'Everything on MASTER TOOL is free right now. You do not need to pay for anything today.'}),
     h('div',{class:'plans'},
       plan('Free now','₹0','Every tool, no sign-up','',['All tools','3 AI uses every hour','Files stay on your device','No watermark'],'free',h('a',{class:'btn primary',href:'#home',text:'Use the tools'})),
-      plan('1 day','₹19','One payment, no renewal','Good for a quick job',dayp,'',soon()),
-      plan('1 month','₹129','₹129 per month','',prem,'',soon()),
-      plan('3 months','₹329','About ₹110 per month','Save 15%',prem,'',soon()),
-      plan('6 months','₹629','About ₹105 per month','Save 19%',prem,'',soon()),
-      plan('12 months','₹999','About ₹83 per month','Best value, save 35%',prem,'best',soon())),
+      plan('1 day','₹19','One payment, no renewal','Good for a quick job',dayp,''),
+      plan('1 month','₹129','₹129 per month','',prem,''),
+      plan('3 months','₹329','About ₹110 per month','Save 15%',prem,''),
+      plan('6 months','₹629','About ₹105 per month','Save 19%',prem,''),
+      plan('12 months','₹999','About ₹83 per month','Best value, save 35%',prem,'best')),
     h('div',{class:'pfeat'},
       h('h2',{text:'What is free and what has a limit'}),
       h('h3',{text:'Free, with no limit'}),
