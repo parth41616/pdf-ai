@@ -2525,6 +2525,585 @@ TOOLS.pdf2word={title:'PDF → Word',desc:'Make an editable Word (.docx) file fr
   }));
   root.append(dz,info,h('div',{class:'fields'},field('Text language (for scanned PDFs)',lng)),h('div',{class:'actions'},btn),status);
 }};
+/* ---------- Word → PDF that keeps the layout (alignment, sizes, spacing, tables, pictures, lists, headers) ---------- */
+const dxA=(el,n)=>{ if(!el) return null; const v=el.getAttributeNS(W_NS,n); return v!==null&&v!==''?v:(el.getAttribute('w:'+n)); };
+const dxKids=(el,n)=>el?[...el.children].filter(c=>c.localName===n):[];
+const dxKid=(el,n)=>el?([...el.children].find(c=>c.localName===n)||null):null;
+const dxTw=v=>(+v||0)/20;
+const dxOn=el=>{ if(!el) return undefined; const v=dxA(el,'val'); return !(v==='0'||v==='false'||v==='off'); };
+const dxParse=xml=>{ if(!xml) return null; const d=new DOMParser().parseFromString(xml,'application/xml'); return d.getElementsByTagName('parsererror').length?null:d; };
+const DX_HL={yellow:'#FFFF00',green:'#00FF00',cyan:'#00FFFF',magenta:'#FF00FF',blue:'#0000FF',red:'#FF0000',darkBlue:'#000080',darkCyan:'#008080',darkGreen:'#008000',darkMagenta:'#800080',darkRed:'#800000',darkYellow:'#808000',darkGray:'#808080',lightGray:'#C0C0C0',black:'#000000',white:'#FFFFFF'};
+const DX_SCALE={'calibri':.9,'calibri light':.9,'candara':.92,'segoe ui':.97,'tahoma':.96,'verdana':1.12,'georgia':1.1,'arial narrow':.82,'consolas':.92,'century gothic':1.1,'comic sans ms':1.05,'cambria':1.03,'garamond':.88,'book antiqua':1.02,'palatino linotype':1.02,'gill sans mt':.9,'lucida sans':1.08,'franklin gothic book':.95,'corbel':.92,'constantia':1.0,'trebuchet ms':1.0};
+const DX_LH={'calibri':1.22,'calibri light':1.22,'cambria':1.17,'verdana':1.215,'tahoma':1.207,'segoe ui':1.33,'georgia':1.136,'consolas':1.17,'courier new':1.133,'arial':1.149,'times new roman':1.15,'helvetica':1.149};
+function dxRPr(r){
+  const o={}; if(!r) return o;
+  for(const c of r.children){
+    switch(c.localName){
+      case 'b': o.b=dxOn(c); break;
+      case 'i': o.i=dxOn(c); break;
+      case 'u': o.u=dxA(c,'val')!=='none'; break;
+      case 'strike': case 'dstrike': o.strike=dxOn(c); break;
+      case 'color': { const v=dxA(c,'val'); if(v&&v!=='auto'&&/^[0-9a-fA-F]{6}$/.test(v)) o.color='#'+v; break; }
+      case 'sz': o.sz=(+dxA(c,'val')||0)/2; break;
+      case 'rFonts': { const f=dxA(c,'ascii')||dxA(c,'hAnsi'); if(f) o.font=f; const th=dxA(c,'asciiTheme')||dxA(c,'hAnsiTheme'); if(th) o.fontTheme=th; if(!f&&!th){ const cs=dxA(c,'cs')||dxA(c,'eastAsia'); if(cs) o.font=cs; } break; }
+      case 'vertAlign': o.vert=dxA(c,'val'); break;
+      case 'caps': o.caps=dxOn(c); break;
+      case 'smallCaps': o.smallCaps=dxOn(c); break;
+      case 'highlight': { const v=dxA(c,'val'); o.hl=(v&&v!=='none')?(DX_HL[v]||null):null; break; }
+      case 'shd': { const f=dxA(c,'fill'); if(f&&f!=='auto'&&/^[0-9a-fA-F]{6}$/.test(f)) o.shd='#'+f; break; }
+      case 'vanish': o.hidden=dxOn(c); break;
+    }
+  }
+  return o;
+}
+function dxBorder(k){ const v=dxA(k,'val'); if(!v||v==='nil'||v==='none') return null; const c=dxA(k,'color'); return {w:Math.max(.25,(+dxA(k,'sz')||4)/8),color:(c&&c!=='auto'&&/^[0-9a-fA-F]{6}$/.test(c))?'#'+c:'#000000',space:+dxA(k,'space')||0,dbl:v==='double'}; }
+function dxPPr(p){
+  const o={}; if(!p) return o;
+  for(const c of p.children){
+    switch(c.localName){
+      case 'pStyle': o.style=dxA(c,'val'); break;
+      case 'jc': o.jc=dxA(c,'val'); break;
+      case 'ind': {
+        const l=dxA(c,'left')??dxA(c,'start'); if(l!=null) o.indL=dxTw(l);
+        const r=dxA(c,'right')??dxA(c,'end'); if(r!=null) o.indR=dxTw(r);
+        const f=dxA(c,'firstLine'), hg=dxA(c,'hanging'); if(hg!=null) o.first=-dxTw(hg); else if(f!=null) o.first=dxTw(f);
+        break; }
+      case 'spacing': {
+        const b=dxA(c,'before'), a=dxA(c,'after'), l=dxA(c,'line');
+        if(b!=null) o.before=dxTw(b); if(a!=null) o.after=dxTw(a);
+        if(l!=null){ o.line=+l; o.lineRule=dxA(c,'lineRule')||'auto'; }
+        break; }
+      case 'pageBreakBefore': o.pbb=dxOn(c); break;
+      case 'contextualSpacing': o.ctx=dxOn(c); break;
+      case 'keepNext': o.keepNext=dxOn(c); break;
+      case 'numPr': { const n=dxA(dxKid(c,'numId'),'val'), l=dxA(dxKid(c,'ilvl'),'val'); if(n!=null) o.numId=n; if(l!=null) o.ilvl=+l; break; }
+      case 'tabs': o.tabs=dxKids(c,'tab').filter(t=>dxA(t,'val')!=='clear').map(t=>({pos:dxTw(dxA(t,'pos')),type:dxA(t,'val')||'left'})); break;
+      case 'shd': { const f=dxA(c,'fill'); if(f&&f!=='auto'&&/^[0-9a-fA-F]{6}$/.test(f)) o.shd='#'+f; break; }
+      case 'pBdr': { o.bdr={}; for(const k of c.children){ const b=dxBorder(k); if(b) o.bdr[k.localName]=b; } break; }
+      case 'sectPr': o.sect=c; break;
+      case 'rPr': o.markR=dxRPr(c); break;
+    }
+  }
+  return o;
+}
+function dxStyles(xml){
+  const out={styles:{},defR:{},defP:{},defPara:null,defTbl:null};
+  const d=dxParse(xml); if(!d) return out;
+  const dd=d.getElementsByTagNameNS(W_NS,'docDefaults')[0];
+  if(dd){ out.defR=dxRPr(dxKid(dxKid(dd,'rPrDefault'),'rPr')); out.defP=dxPPr(dxKid(dxKid(dd,'pPrDefault'),'pPr')); }
+  for(const s of d.getElementsByTagNameNS(W_NS,'style')){
+    const id=dxA(s,'styleId'), type=dxA(s,'type');
+    const st={id,type,basedOn:dxA(dxKid(s,'basedOn'),'val'),p:dxPPr(dxKid(s,'pPr')),r:dxRPr(dxKid(s,'rPr')),tblPr:dxKid(s,'tblPr')};
+    out.styles[id]=st;
+    if(dxA(s,'default')==='1'){ if(type==='paragraph') out.defPara=id; if(type==='table') out.defTbl=id; }
+  }
+  return out;
+}
+function dxChain(S,id){ const out=[],seen=new Set(); while(id&&S.styles[id]&&!seen.has(id)){ seen.add(id); out.unshift(S.styles[id]); id=S.styles[id].basedOn; } return out; }
+function dxNumbering(xml){
+  const out={abs:{},nums:{}}; const d=dxParse(xml); if(!d) return out;
+  for(const a of d.getElementsByTagNameNS(W_NS,'abstractNum')){
+    const id=dxA(a,'abstractNumId'); const lv={};
+    for(const l of dxKids(a,'lvl')){
+      const i=+dxA(l,'ilvl')||0; const pp=dxPPr(dxKid(l,'pPr'));
+      lv[i]={fmt:dxA(dxKid(l,'numFmt'),'val')||'decimal',text:dxA(dxKid(l,'lvlText'),'val')||'',start:+(dxA(dxKid(l,'start'),'val')||1),left:pp.indL,first:pp.first,r:dxRPr(dxKid(l,'rPr'))};
+    }
+    out.abs[id]=lv;
+  }
+  for(const n of d.getElementsByTagNameNS(W_NS,'num')){ out.nums[dxA(n,'numId')]=dxA(dxKid(n,'abstractNumId'),'val'); }
+  return out;
+}
+function dxRels(xml){ const o={}; const d=dxParse(xml); if(!d) return o; for(const r of d.getElementsByTagName('Relationship')) o[r.getAttribute('Id')]={target:r.getAttribute('Target'),type:r.getAttribute('Type')||''}; return o; }
+function dxTheme(xml){
+  const o={}; const d=dxParse(xml); if(!d) return o;
+  for(const k of ['majorFont','minorFont']){ const e=d.getElementsByTagName('a:'+k)[0]; const l=e&&e.getElementsByTagName('a:latin')[0]; if(l) o[k==='majorFont'?'major':'minor']=l.getAttribute('typeface'); }
+  return o;
+}
+const dxRoman=n=>{ const m=[[1000,'m'],[900,'cm'],[500,'d'],[400,'cd'],[100,'c'],[90,'xc'],[50,'l'],[40,'xl'],[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']]; let s=''; for(const [v,t] of m){ while(n>=v){ s+=t; n-=v; } } return s; };
+function dxNumText(n,fmt){
+  switch(fmt){
+    case 'decimalZero': return (n<10?'0':'')+n;
+    case 'lowerLetter': return String.fromCharCode(96+((n-1)%26)+1).repeat(Math.floor((n-1)/26)+1);
+    case 'upperLetter': return String.fromCharCode(64+((n-1)%26)+1).repeat(Math.floor((n-1)/26)+1);
+    case 'lowerRoman': return dxRoman(n);
+    case 'upperRoman': return dxRoman(n).toUpperCase();
+    case 'none': return '';
+    default: return String(n);
+  }
+}
+function dxBulletChar(t){
+  if(!t) return '\u2022';
+  const c=t[0];
+  if(/[\uF000-\uF0FF]/.test(c)){ const k=c.charCodeAt(0)&255; return k===0xA7||k===0xA8?'-':(k===0xD8?'>':'\u2022'); }
+  if(c==='o') return 'o';
+  return /[\u0020-\u007E\u00A0-\u00FF\u2013\u2014\u2022\u2018\u2019\u201C\u201D]/.test(c)?c:'\u2022';
+}
+function dxFamily(name){
+  const n=(name||'').toLowerCase();
+  if(/courier|consolas|mono|lucida console|andale/.test(n)) return 'c';
+  if(/times|georgia|cambria|garamond|palatino|book antiqua|minion|constantia|century schoolbook|bookman|serif/.test(n)&&!/sans/.test(n)) return 't';
+  return 'h';
+}
+const DX_STD={h:['Helvetica','HelveticaBold','HelveticaOblique','HelveticaBoldOblique'],t:['TimesRoman','TimesRomanBold','TimesRomanItalic','TimesRomanBoldItalic'],c:['Courier','CourierBold','CourierOblique','CourierBoldOblique']};
+
+async function docxToPdf(zip,status){
+  const rd=async n=>{ const f=zip.file(n); return f?await f.async('string'):null; };
+  const docXml=await rd('word/document.xml');
+  const dd=dxParse(docXml); if(!dd) throw new Error('Could not read this Word file.');
+  const body=dd.getElementsByTagNameNS(W_NS,'body')[0]; if(!body) throw new Error('This does not look like a .docx file.');
+  const C={doc:await PDFDocument.create(),zip,S:dxStyles(await rd('word/styles.xml')),NUM:dxNumbering(await rd('word/numbering.xml')),
+    rels:dxRels(await rd('word/_rels/document.xml.rels')),theme:dxTheme(await rd('word/theme/theme1.xml')),fonts:new Map(),imgs:new Map(),cnt:{},enc:new Map(),status};
+  C.getFont=async(fam,b,i)=>{ const k=fam+(b?1:0)+(i?1:0); let f=C.fonts.get(k); if(!f){ f=await C.doc.embedFont(StandardFonts[DX_STD[fam][(b?1:0)+(i?2:0)]]); f.__k=k; C.fonts.set(k,f); } return f; };
+  C.canEnc=(f,ch)=>{ const k=f.__k+ch; let v=C.enc.get(k); if(v===undefined){ try{ f.widthOfTextAtSize(ch,10); v=true; }catch(e){ v=false; } C.enc.set(k,v); } return v; };
+  /* effective run properties */
+  C.theFont=o=>o.font||(o.fontTheme?(/^major/i.test(o.fontTheme)?C.theme.major:C.theme.minor):null)||null;
+  const mergeR=(...a)=>{ const out={}; for(const o of a){ if(!o) continue; if(o.font) delete out.fontTheme; else if(o.fontTheme) delete out.font; Object.assign(out,o); } return out; };
+  C.tbl=[];
+  C.runProps=(paraRs,rEl)=>{
+    let o=mergeR(C.S.defR,...paraRs);
+    if(rEl){ const rp=dxKid(rEl,'rPr'); if(rp){ const rs=dxA(dxKid(rp,'rStyle'),'val'); if(rs) for(const s of dxChain(C.S,rs)) o=mergeR(o,s.r); o=mergeR(o,dxRPr(rp)); } }
+    return o;
+  };
+  /* section list */
+  const sections=[]; let cur={blocks:[],sect:null};
+  const flatten=(el,out)=>{ for(const c of el.children){ const n=c.localName; if(n==='p'||n==='tbl') out.push(c); else if(n==='sdt'){ const sc=dxKid(c,'sdtContent'); if(sc) flatten(sc,out); } else if(n==='AlternateContent'){ const ch=dxKid(c,'Choice'); } } };
+  const top=[]; flatten(body,top);
+  let finalSect=null;
+  for(const el of [...body.children]) if(el.localName==='sectPr') finalSect=el;
+  for(const el of top){
+    cur.blocks.push(el);
+    if(el.localName==='p'){ const pp=dxKid(el,'pPr'); const sp=pp&&dxKid(pp,'sectPr'); if(sp){ cur.sect=sp; sections.push(cur); cur={blocks:[],sect:null}; } }
+  }
+  if(cur.blocks.length||!sections.length){ cur.sect=finalSect; sections.push(cur); }
+  const pgOf=s=>{
+    const sz=dxKid(s,'pgSz'), mg=dxKid(s,'pgMar');
+    const o={w:dxTw(dxA(sz,'w'))||595.3,h:dxTw(dxA(sz,'h'))||841.9,top:dxTw(dxA(mg,'top')??1440),bottom:dxTw(dxA(mg,'bottom')??1440),left:dxTw(dxA(mg,'left')??1440),right:dxTw(dxA(mg,'right')??1440),hdr:dxTw(dxA(mg,'header')??720),ftr:dxTw(dxA(mg,'footer')??720)};
+    if(o.w<100||o.h<100){ o.w=595.3; o.h=841.9; }
+    o.titlePg=!!dxKid(s,'titlePg'); o.refs={};
+    for(const k of ['headerReference','footerReference']) for(const r of dxKids(s,k)){ o.refs[(k[0]==='h'?'h':'f')+(dxA(r,'type')||'default')]=r.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||r.getAttribute('r:id'); }
+    return o;
+  };
+
+  /* ---- pictures ---- */
+  C.getImage=async rid=>{
+    if(C.imgs.has(rid)) return C.imgs.get(rid);
+    let res=null;
+    try{
+      const rel=C.rels[rid]; if(rel){
+        let path=rel.target.replace(/^\//,''); path=/^word\//.test(path)?path:'word/'+path.replace(/^\.\.\//,'');
+        const f=zip.file(path)||zip.file(path.replace(/^word\//,'')); 
+        if(f){ const bytes=await f.async('uint8array'); const ext=(path.split('.').pop()||'').toLowerCase();
+          if(ext==='png') res=await C.doc.embedPng(bytes);
+          else if(ext==='jpg'||ext==='jpeg') res=await C.doc.embedJpg(bytes);
+          else { const bmp=await createImageBitmap(new Blob([bytes])); const cv=document.createElement('canvas'); cv.width=bmp.width; cv.height=bmp.height; cv.getContext('2d').drawImage(bmp,0,0); res=await C.doc.embedPng(b64decode(cv.toDataURL('image/png').split(',')[1])); }
+        }
+      }
+    }catch(e){ res=null; }
+    C.imgs.set(rid,res); return res;
+  };
+
+  /* ---- measuring ---- */
+  const cvx=()=>C.cx||(C.cx=document.createElement('canvas').getContext('2d'));
+  const measure=(t,fnt,size,sc,fb,b,i)=>{
+    if(!fb){ try{ return fnt.widthOfTextAtSize(t,size)*sc; }catch(e){} }
+    const x=cvx(); x.font=(i?'italic ':'')+(b?'700 ':'')+(size*3)+'px system-ui, sans-serif'; return x.measureText(t).width/3*sc;
+  };
+  const fontInfo=async(rp)=>{
+    const name=C.theFont(rp)||'Arial'; const key=name.toLowerCase();
+    const fam=dxFamily(name); const f=await C.getFont(fam,!!rp.b,!!rp.i);
+    const sc=DX_SCALE[key]!==undefined?DX_SCALE[key]:1; const lh=DX_LH[key]||(fam==='t'?1.15:fam==='c'?1.133:1.17);
+    return {f,sc,lh};
+  };
+
+  /* ---- paragraph layout ---- */
+  const effPara=(pEl)=>{
+    const direct=dxPPr(dxKid(pEl,'pPr')); const sid=direct.style||C.S.defPara; const chain=dxChain(C.S,sid);
+    const tb=C.tbl.length?C.tbl[C.tbl.length-1]:null;
+    let p=Object.assign({},C.S.defP); if(tb) Object.assign(p,tb.p); for(const s of chain) Object.assign(p,s.p);
+    const paraRs=(tb?[tb.r]:[]).concat(chain.map(s=>s.r));
+    let lvl=null, numKey=null;
+    const numId=direct.numId!=null?direct.numId:p.numId;
+    const ilvl=direct.ilvl!=null?direct.ilvl:(p.ilvl||0);
+    if(numId!=null&&numId!=='0'){
+      const abs=C.NUM.nums[numId]; const lv=abs!=null?C.NUM.abs[abs]:null; lvl=lv&&lv[ilvl]||null; numKey=abs;
+      if(lvl){ if(lvl.left!=null) p.indL=lvl.left; if(lvl.first!=null) p.first=lvl.first; }
+    }
+    Object.assign(p,direct); if(direct.numId==null&&numId!=null&&lvl){ /* keep level indents unless the paragraph sets its own */ }
+    return {p,paraRs,lvl,numKey,ilvl,sid};
+  };
+  const sidOf=el=>{ const pp=dxKid(el,'pPr'); return dxA(dxKid(pp,'pStyle'),'val')||C.S.defPara; };
+  const fieldVal=(instr,ctx)=>/NUMPAGES/i.test(instr)?ctx.total:(/PAGE/i.test(instr)?ctx.page:null);
+  async function layoutPara(pEl,width){
+    const {p,paraRs,lvl,numKey,ilvl,sid}=effPara(pEl);
+    const atoms=[]; let fst=null;
+    const runList=[];
+    const walk=el=>{ for(const c of el.children){ const n=c.localName;
+      if(n==='r') runList.push({r:c});
+      else if(n==='fldSimple'){ const rr=dxKid(c,'r'); runList.push({fld:dxA(c,'instr')||'',r:rr}); }
+      else if(n==='hyperlink'||n==='ins'||n==='smartTag'||n==='sdt'||n==='sdtContent'||n==='customXml') walk(c);
+    } };
+    walk(pEl);
+    for(const it of runList){
+      const rp=C.runProps(paraRs,it.r);
+      if(rp.hidden) continue;
+      if(it.fld!==undefined){ if(/PAGE/i.test(it.fld)) atoms.push({k:'fld',instr:it.fld,rp}); else { const t=it.r?[...it.r.getElementsByTagNameNS(W_NS,'t')].map(x=>x.textContent).join(''):''; if(t) atoms.push({k:'t',text:t,rp}); } continue; }
+      for(const c of it.r.children){
+        const n=c.localName;
+        if(n==='fldChar'){ const ty=dxA(c,'fldCharType'); if(ty==='begin') fst={instr:'',ph:'i'}; else if(ty==='separate'&&fst){ fst.ph='r'; if(/\b(NUM)?PAGE\b|NUMPAGES/i.test(fst.instr)){ atoms.push({k:'fld',instr:fst.instr,rp}); fst.skip=true; } } else if(ty==='end'){ if(fst&&!fst.skip&&fst.ph==='i'&&/\b(NUM)?PAGE\b|NUMPAGES/i.test(fst.instr)) atoms.push({k:'fld',instr:fst.instr,rp}); fst=null; } continue; }
+        if(n==='instrText'){ if(fst&&fst.ph==='i') fst.instr+=c.textContent; continue; }
+        if(fst&&(fst.ph==='i'||fst.skip)) continue;
+        if(n==='t') atoms.push({k:'t',text:c.textContent,rp});
+        else if(n==='tab') atoms.push({k:'tab',rp});
+        else if(n==='br'){ atoms.push({k:'br',page:dxA(c,'type')==='page',rp}); }
+        else if(n==='cr') atoms.push({k:'br',rp});
+        else if(n==='noBreakHyphen') atoms.push({k:'t',text:'-',rp});
+        else if(n==='sym'){ atoms.push({k:'t',text:'\u2022',rp}); }
+        else if(n==='drawing'){
+          const inl=c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','inline')[0]||c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','anchor')[0];
+          const ext=inl&&inl.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing','extent')[0];
+          const blip=c.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','blip')[0];
+          if(ext&&blip){ const rid=blip.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed')||blip.getAttribute('r:embed'); const w=(+ext.getAttribute('cx')||0)/12700, h=(+ext.getAttribute('cy')||0)/12700; if(rid&&w>0&&h>0) atoms.push({k:'img',rid,w,h,rp}); }
+        }
+      }
+    }
+    /* numbering label */
+    let label=null;
+    if(lvl){
+      const abs=numKey; const cnt=C.cnt[abs]||(C.cnt[abs]=[]);
+      if(lvl.fmt==='bullet'){ label={text:dxBulletChar(lvl.text),r:lvl.r}; }
+      else{
+        for(let k=0;k<ilvl;k++) if(cnt[k]==null) cnt[k]=(C.NUM.abs[abs][k]&&C.NUM.abs[abs][k].start)||1;
+        cnt[ilvl]=cnt[ilvl]==null?lvl.start:cnt[ilvl]+1; cnt.length=ilvl+1;
+        const lv=C.NUM.abs[abs];
+        label={text:lvl.text.replace(/%(\d)/g,(m,d)=>{ const li=+d-1; return dxNumText(cnt[li]!=null?cnt[li]:((lv[li]&&lv[li].start)||1),(lv[li]&&lv[li].fmt)||'decimal'); }),r:lvl.r};
+      }
+    }
+    const pBase=C.runProps(paraRs,null);
+    const textItems=[];
+    const pushText=async(text,rp)=>{
+      if(rp.caps) text=text.toUpperCase();
+      text=text.replace(/\u2011/g,'-').replace(/\u00AD/g,'').replace(/[\u200B-\u200D\uFEFF]/g,'');
+      if(!text) return;
+      const fi=await fontInfo(rp); let size=rp.sz||10; let rise=0;
+      if(rp.vert==='superscript'){ rise=size*.35; size*=.65; } else if(rp.vert==='subscript'){ rise=-size*.12; size*=.65; }
+      const base={size,rise,color:rp.color||'#000000',u:!!rp.u,strike:!!rp.strike,hl:rp.hl||rp.shd||null,f:fi.f,sc:fi.sc,lh:fi.lh,b:!!rp.b,i:!!rp.i,fam:fi.f.__k};
+      for(const part of text.split(/([ \t\r\n]+)/)){
+        if(!part) continue;
+        if(/^[ \t\r\n]+$/.test(part)){ const w=measure(' ',fi.f,size,fi.sc,false,rp.b,rp.i)*part.replace(/\t/g,' ').length; textItems.push(Object.assign({k:'s',text:part,w},base)); continue; }
+        let seg='',fb=false; const flush=()=>{ if(seg){ textItems.push(Object.assign({k:'w',text:seg,fb,w:measure(seg,fi.f,size,fi.sc,fb,rp.b,rp.i)},base)); seg=''; } };
+        for(const ch of part){ const bad=!C.canEnc(fi.f,ch); if(bad!==fb){ flush(); fb=bad; } seg+=ch; }
+        flush();
+      }
+    };
+    for(const a of atoms){
+      if(a.k==='t') await pushText(a.text,a.rp);
+      else if(a.k==='tab'){ const fi=await fontInfo(a.rp); textItems.push({k:'tab',size:a.rp.sz||10,lh:fi.lh}); }
+      else if(a.k==='br') textItems.push({k:'br',page:!!a.page,size:a.rp.sz||10,lh:1.17});
+      else if(a.k==='fld'){ const fi=await fontInfo(a.rp); textItems.push({k:'fld',instr:a.instr,size:a.rp.sz||10,color:a.rp.color||'#000000',f:fi.f,sc:fi.sc,lh:fi.lh,b:!!a.rp.b,i:!!a.rp.i,u:!!a.rp.u,w:measure('00',fi.f,a.rp.sz||10,fi.sc,false,a.rp.b,a.rp.i),rise:0,text:'0'}); }
+      else if(a.k==='img'){ const im=await C.getImage(a.rid); if(im) textItems.push({k:'img',im,w:a.w,h:a.h,size:a.h}); }
+    }
+    const indL=p.indL||0, indR=p.indR||0, first=p.first||0;
+    const stops=[...(p.tabs||[])].sort((a,b)=>a.pos-b.pos);
+    const avail=width;
+    /* label tokens go in front */
+    const items=[];
+    let labelW=0;
+    if(label){
+      const rp=Object.assign({},pBase,label.r||{}); const fi=await fontInfo(rp); const sz=rp.sz||10;
+      const t=label.text; const fb=![...t].every(ch=>C.canEnc(fi.f,ch));
+      labelW=measure(t,fi.f,sz,fi.sc,fb,rp.b,rp.i);
+      items.push({k:'w',text:t,fb,w:labelW,size:sz,rise:0,color:rp.color||'#000000',u:false,strike:false,hl:null,f:fi.f,sc:fi.sc,lh:fi.lh,b:!!rp.b,i:!!rp.i,lab:true});
+      items.push({k:'tab',size:sz,lh:fi.lh,lab:true});
+    }
+    items.push(...textItems);
+    /* break into lines */
+    const lines=[]; let L=null;
+    const startLine=(isFirst)=>{ const x0=indL+(isFirst?first:0); L={items:[],x:x0,x0,first:isFirst,hard:false,pb:false}; };
+    startLine(true);
+    const rightLim=avail-indR;
+    const tabTarget=(x,isFirstLine)=>{
+      const cands=[...stops.map(s=>({pos:s.pos,type:s.type}))];
+      if(first<0&&isFirstLine) cands.push({pos:indL,type:'left'}); else if(indL>0&&!isFirstLine&&false) cands.push({pos:indL,type:'left'});
+      let best=null; for(const c of cands) if(c.pos>x+0.5&&(!best||c.pos<best.pos)) best=c;
+      if(best) return best;
+      const g=36; return {pos:(Math.floor(x/g+1e-6)+1)*g,type:'left'};
+    };
+    const segW=(idx)=>{ let w=0; for(let j=idx+1;j<items.length;j++){ const t=items[j]; if(t.k==='tab'||t.k==='br') break; w+=(t.k==='fld'?t.w:t.w||0); } return w; };
+    const endLine=(hard)=>{ L.hard=!!hard; lines.push(L); startLine(false); };
+    for(let idx=0;idx<items.length;idx++){
+      let t=items[idx];
+      if(t.k==='br'){ L.items.push({k:'br',size:t.size,lh:t.lh}); L.pb=t.page; endLine(true); continue; }
+      if(t.k==='tab'){
+        const tg=tabTarget(L.x,L.first); let gap=tg.pos-L.x;
+        if(tg.type==='right') gap=tg.pos-L.x-segW(idx); else if(tg.type==='center') gap=tg.pos-L.x-segW(idx)/2;
+        if(gap<0.5) gap=(L.x+0.5>rightLim?0:2);
+        L.items.push({k:'gap',w:gap,size:t.size,lh:t.lh}); L.x+=gap; continue;
+      }
+      if(t.k==='s'){ L.items.push(t); L.x+=t.w; continue; }
+      if(t.k==='img'){
+        let w=t.w,h=t.h; const room=rightLim-L.x0; if(w>room&&room>10){ h=h*room/w; w=room; }
+        if(L.x+w>rightLim+0.5&&L.items.some(q=>q.k!=='s'&&q.k!=='gap')) endLine(false);
+        L.items.push({k:'img',im:t.im,w,h,size:h,lh:1}); L.x+=w; continue;
+      }
+      /* word or field */
+      if(L.x+t.w>rightLim+0.5&&L.items.some(q=>q.k==='w'||q.k==='img'||q.k==='fld')) endLine(false);
+      if(t.k==='w'&&L.x+t.w>rightLim+0.5){
+        /* a word wider than the line: cut it into pieces */
+        let rest=t.text;
+        while(rest&&measure(rest,t.f,t.size,t.sc,t.fb,t.b,t.i)>rightLim-L.x+0.5){
+          let k=rest.length-1; while(k>1&&measure(rest.slice(0,k),t.f,t.size,t.sc,t.fb,t.b,t.i)>rightLim-L.x) k--;
+          const piece=rest.slice(0,k); L.items.push(Object.assign({},t,{text:piece,w:measure(piece,t.f,t.size,t.sc,t.fb,t.b,t.i)})); L.x+=L.items[L.items.length-1].w; endLine(false); rest=rest.slice(k);
+        }
+        if(rest){ const w2=measure(rest,t.f,t.size,t.sc,t.fb,t.b,t.i); L.items.push(Object.assign({},t,{text:rest,w:w2})); L.x+=w2; }
+        continue;
+      }
+      L.items.push(t); L.x+=t.w;
+    }
+    if(L.items.length||!lines.length) { L.hard=true; lines.push(L); }
+    /* line heights */
+    const ls=p.line!=null?p.line:240, rule=p.lineRule||'auto';
+    const emptyFi=await fontInfo(pBase); const emptySize=pBase.sz||10;
+    for(const ln of lines){
+      while(ln.items.length&&ln.items[ln.items.length-1].k==='s') ln.items.pop();
+      let asc=0,desc=0;
+      for(const t of ln.items){
+        if(t.k==='img'){ asc=Math.max(asc,t.h); continue; }
+        const single=t.size*t.lh; asc=Math.max(asc,single*.79+Math.max(0,t.rise||0)); desc=Math.max(desc,single*.21+Math.max(0,-(t.rise||0)));
+      }
+      if(asc===0&&desc===0){ const single=emptySize*emptyFi.lh; asc=single*.79; desc=single*.21; }
+      const single=asc+desc; let H,base;
+      if(rule==='exact'){ H=ls/20; base=H-desc; }
+      else if(rule==='atLeast'){ H=Math.max(single,ls/20); base=H-desc; }
+      else { H=single*ls/240; base=(H-single)+asc; }
+      ln.H=H; ln.base=base;
+    }
+    for(const ln of lines){
+      /* recompute width from x0 because tabs/gaps are in items */
+      let x=ln.x0; for(const t of ln.items) x+=(t.w||0); ln.xe=x;
+    }
+    return {sid,ctx:!!p.ctx,p,lines,before:p.before||0,after:p.after||0,indL,indR,first,jc:p.jc||'left',pbb:!!p.pbb,keepNext:!!p.keepNext,shd:p.shd||null,bdr:p.bdr||null,width};
+  }
+
+  /* ---- drawing of paragraph lines ---- */
+  const ctxPage={page:1,total:1};
+  function drawLine(page,ph,L,ln,left,top,ctx){
+    const avail=L.width; let off=0, extra=0;
+    const lineW=ln.xe-ln.x0; const room=avail-(L.indR||0)-ln.x0;
+    if(L.jc==='center') off=Math.max(0,(room-lineW)/2); else if(L.jc==='right'||L.jc==='end') off=Math.max(0,room-lineW);
+    else if((L.jc==='both'||L.jc==='distribute')&&!ln.hard){ const sp=ln.items.filter(t=>t.k==='s').length; const nb=ln.items.filter(t=>t.k==='gap').length; if(sp>0&&!nb) extra=Math.max(0,(room-lineW)/sp); }
+    let x=left+ln.x0+off; const yb=top+ln.base;
+    for(const t of ln.items){
+      if(t.k==='gap'){ x+=t.w; continue; }
+      if(t.k==='br') continue;
+      let w=t.w+(t.k==='s'?extra:0);
+      if(t.k==='img'){ page.drawImage(t.im,{x,y:ph-(top+ln.base),width:t.w,height:t.h}); x+=t.w; continue; }
+      if(t.k==='s'){ if(t.hl) page.drawRectangle({x,y:ph-(yb+t.size*.21),width:w,height:t.size*1.15,color:hexToRgb(t.hl)}); x+=w; continue; }
+      let txt=t.text; if(t.k==='fld'){ const v=fieldVal(t.instr,ctx); txt=v==null?'':String(v); w=measure(txt,t.f,t.size,t.sc,false,t.b,t.i); }
+      if(!txt){ x+=w; continue; }
+      const y=ph-(yb-(t.rise||0));
+      if(t.hl) page.drawRectangle({x,y:ph-(yb-(t.rise||0))-t.size*.21,width:w,height:t.size*1.15,color:hexToRgb(t.hl)});
+      if(t.fb){
+        const im=textImage(txt,t.size,t.color,t.b,t.i); const sc=t.sc||1;
+        embedLater.push([page,im,x-t.size*.15*sc,y,sc,t.size]);
+      }else{
+        const o={x,y,size:t.size,font:t.f,color:hexToRgb(t.color)};
+        if(t.sc&&Math.abs(t.sc-1)>0.001){ page.pushOperators(PDFLib.pushGraphicsState(),PDFLib.setCharacterSqueeze(t.sc*100)); page.drawText(txt,o); page.pushOperators(PDFLib.popGraphicsState()); }
+        else page.drawText(txt,o);
+      }
+      if(t.u) page.drawLine({start:{x,y:y-t.size*.12},end:{x:x+w,y:y-t.size*.12},thickness:Math.max(.4,t.size*.05),color:hexToRgb(t.color)});
+      if(t.strike) page.drawLine({start:{x,y:y+t.size*.28},end:{x:x+w,y:y+t.size*.28},thickness:Math.max(.4,t.size*.05),color:hexToRgb(t.color)});
+      x+=w;
+    }
+  }
+  const embedLater=[];
+  async function flushImages(){
+    for(const [page,im,x,y,sc,size] of embedLater){ const emb=await C.doc.embedPng(im.bytes); page.drawImage(emb,{x,y:y+size*.3-im.h/2,width:im.w*sc,height:im.h}); }
+    embedLater.length=0;
+  }
+  const paraDeco=(page,ph,L,left,top,h)=>{
+    if(L.shd) page.drawRectangle({x:left+L.indL,y:ph-top-h,width:L.width-L.indL-L.indR,height:h,color:hexToRgb(L.shd)});
+    if(L.bdr){ const x1=left+L.indL, x2=left+L.width-L.indR;
+      const ln=(b,y)=>page.drawLine({start:{x:x1,y:ph-y},end:{x:x2,y:ph-y},thickness:b.w,color:hexToRgb(b.color)});
+      if(L.bdr.top) ln(L.bdr.top,top-L.bdr.top.space); if(L.bdr.bottom) ln(L.bdr.bottom,top+h+L.bdr.bottom.space);
+      if(L.bdr.left) page.drawLine({start:{x:x1-L.bdr.left.space,y:ph-top},end:{x:x1-L.bdr.left.space,y:ph-top-h},thickness:L.bdr.left.w,color:hexToRgb(L.bdr.left.color)});
+      if(L.bdr.right) page.drawLine({start:{x:x2+L.bdr.right.space,y:ph-top},end:{x:x2+L.bdr.right.space,y:ph-top-h},thickness:L.bdr.right.w,color:hexToRgb(L.bdr.right.color)}); }
+  };
+
+  /* ---- tables ---- */
+  async function layoutTable(tEl,availW){
+    const tblPr=dxKid(tEl,'tblPr'); const sid=dxA(dxKid(tblPr,'tblStyle'),'val')||C.S.defTbl;
+    const chain=dxChain(C.S,sid); const bd={};
+    const readB=(el,into)=>{ if(!el) return; for(const k of el.children){ const n=k.localName; if(['top','left','bottom','right','insideH','insideV','start','end'].includes(n)) into[n==='start'?'left':n==='end'?'right':n]=dxBorder(k); } };
+    for(const s of chain) if(s.tblPr) readB(dxKid(s.tblPr,'tblBorders'),bd);
+    readB(dxKid(tblPr,'tblBorders'),bd);
+    const tctx={p:{},r:{}}; for(const s of chain){ Object.assign(tctx.p,s.p); tctx.r=mergeR(tctx.r,s.r); }
+    let cm={l:5.4,r:5.4,t:0,b:0};
+    const readM=el=>{ if(!el) return; for(const k of el.children){ const v=dxTw(dxA(k,'w')); const n=k.localName; if(n==='left'||n==='start') cm.l=v; else if(n==='right'||n==='end') cm.r=v; else if(n==='top') cm.t=v; else if(n==='bottom') cm.b=v; } };
+    for(const s of chain) if(s.tblPr) readM(dxKid(s.tblPr,'tblCellMar')); readM(dxKid(tblPr,'tblCellMar'));
+    let grid=dxKids(dxKid(tEl,'tblGrid'),'gridCol').map(g=>dxTw(dxA(g,'w')));
+    const rowsEl=dxKids(tEl,'tr');
+    const ncols=Math.max(grid.length,...rowsEl.map(r=>dxKids(r,'tc').reduce((a,c)=>a+(+dxA(dxKid(dxKid(c,'tcPr'),'gridSpan'),'val')||1),0)),1);
+    if(!grid.length||grid.some(g=>!(g>0))){ const tw0=dxA(dxKid(tblPr,'tblW'),'w'); const tot=(dxA(dxKid(tblPr,'tblW'),'type')==='dxa'&&+tw0>0)?dxTw(tw0):availW; grid=Array(ncols).fill(tot/ncols); }
+    while(grid.length<ncols) grid.push(grid[grid.length-1]||50);
+    const tblW=grid.reduce((a,b)=>a+b,0);
+    const jc=dxA(dxKid(tblPr,'jc'),'val'); const ind=dxTw(dxA(dxKid(tblPr,'tblInd'),'w')||0);
+    let tx=ind; if(jc==='center') tx=(availW-tblW)/2; else if(jc==='right'||jc==='end') tx=availW-tblW;
+    const rows=[]; const vm=[];
+    for(let ri=0;ri<rowsEl.length;ri++){
+      const tr=rowsEl[ri]; const trPr=dxKid(tr,'trPr'); const hEl=dxKid(trPr,'trHeight');
+      const cells=[]; let col=0; const rowCells=dxKids(tr,'tc');
+      for(const tc of rowCells){
+        const tcPr=dxKid(tc,'tcPr'); const span=+dxA(dxKid(tcPr,'gridSpan'),'val')||1;
+        const w=grid.slice(col,col+span).reduce((a,b)=>a+b,0);
+        const vmEl=dxKid(tcPr,'vMerge'); const vmode=vmEl?(dxA(vmEl,'val')==='restart'?'restart':'cont'):null;
+        const cb={}; readB(dxKid(tcPr,'tcBorders'),cb);
+        const f=dxA(dxKid(tcPr,'shd'),'fill'); const shd=(f&&f!=='auto'&&/^[0-9a-fA-F]{6}$/.test(f))?'#'+f:null;
+        const cmx=Object.assign({},cm); const cmEl=dxKid(tcPr,'tcMar'); if(cmEl) for(const k of cmEl.children){ const v=dxTw(dxA(k,'w')); const n=k.localName; if(n==='left'||n==='start') cmx.l=v; else if(n==='right'||n==='end') cmx.r=v; else if(n==='top') cmx.t=v; else if(n==='bottom') cmx.b=v; }
+        const blocks=[]; for(const c of tc.children){ if(c.localName==='p'||c.localName==='tbl') blocks.push(c); }
+        let lay=null; if(vmode!=='cont'){ C.tbl.push(tctx); try{ lay=await layoutBlocks(blocks,Math.max(10,w-cmx.l-cmx.r)); } finally{ C.tbl.pop(); } }
+        cells.push({col,span,x:grid.slice(0,col).reduce((a,b)=>a+b,0),w,vmode,cb,shd,cm:cmx,lay,va:dxA(dxKid(tcPr,'vAlign'),'val')||'top'});
+        col+=span;
+      }
+      let h=0; for(const c of cells) if(c.lay&&c.vmode!=='restart') h=Math.max(h,c.lay.h+c.cm.t+c.cm.b);
+      for(const c of cells) if(c.lay&&c.vmode==='restart'){ c.restartH=c.lay.h+c.cm.t+c.cm.b; }
+      const rh=hEl?dxTw(dxA(hEl,'val')):0; const rule=hEl?dxA(hEl,'hRule'):null;
+      if(rule==='exact') h=rh; else h=Math.max(h,rh);
+      rows.push({cells,h,tr});
+    }
+    /* vertically merged cells: give the extra height to the last row of the merge */
+    for(let ri=0;ri<rows.length;ri++) for(const c of rows[ri].cells) if(c.vmode==='restart'){
+      let end=ri; for(let rj=ri+1;rj<rows.length;rj++){ const m=rows[rj].cells.find(x=>x.col===c.col&&x.vmode==='cont'); if(m) end=rj; else break; }
+      c.endRow=end; let sum=0; for(let rj=ri;rj<=end;rj++) sum+=rows[rj].h;
+      if(c.restartH>sum) rows[end].h+=c.restartH-sum;
+    }
+    return {rows,bd,tx,tblW,grid,ncols};
+  }
+  function drawRow(page,ph,T,ri,left,top,ctx){
+    const row=T.rows[ri];
+    for(const c of row.cells){
+      const x=left+T.tx+c.x; let h=row.h;
+      let hh=h; if(c.vmode==='restart'&&c.endRow!=null) { hh=0; for(let rj=ri;rj<=c.endRow;rj++) hh+=T.rows[rj].h; }
+      if(c.vmode==='cont') continue;
+      if(c.shd) page.drawRectangle({x,y:ph-top-hh,width:c.w,height:hh,color:hexToRgb(c.shd)});
+    }
+    for(const c of row.cells){
+      const x=left+T.tx+c.x; if(c.vmode==='cont') continue;
+      let hh=row.h; if(c.vmode==='restart'&&c.endRow!=null){ hh=0; for(let rj=ri;rj<=c.endRow;rj++) hh+=T.rows[rj].h; }
+      if(c.lay){ let dy=c.cm.t; if(c.va==='center') dy=c.cm.t+Math.max(0,(hh-c.cm.t-c.cm.b-c.lay.h)/2); else if(c.va==='bottom') dy=Math.max(c.cm.t,hh-c.cm.b-c.lay.h); drawBlocks(page,ph,c.lay,x+c.cm.l,top+dy,ctx); }
+    }
+    for(const c of row.cells){
+      const x=left+T.tx+c.x; let hh=row.h; if(c.vmode==='restart'&&c.endRow!=null){ hh=0; for(let rj=ri;rj<=c.endRow;rj++) hh+=T.rows[rj].h; }
+      const last=ri===T.rows.length-1, firstR=ri===0, firstC=c.col===0, lastC=c.col+c.span>=T.ncols;
+      const side=(n,edge,inner)=>{ if(c.cb[n]!==undefined) return c.cb[n]; return edge?T.bd[n]:(T.bd[inner]||null); };
+      const bt=side('top',firstR,'insideH'), bb=side('bottom',last,'insideH'), bl=side('left',firstC,'insideV'), br=side('right',lastC,'insideV');
+      const ln=(b,x1,y1,x2,y2)=>{ if(b) page.drawLine({start:{x:x1,y:ph-y1},end:{x:x2,y:ph-y2},thickness:b.w,color:hexToRgb(b.color)}); };
+      if(c.vmode!=='cont') ln(bt,x,top,x+c.w,top);
+      if(!(c.vmode==='restart'&&c.endRow!=null&&false)) ln(bb,x,top+hh,x+c.w,top+hh);
+      ln(bl,x,top,x,top+hh); ln(br,x+c.w,top,x+c.w,top+hh);
+    }
+  }
+  /* ---- blocks inside a cell / header / footer (no page breaks) ---- */
+  async function layoutBlocks(els,width){
+    const items=[]; let y=0; let prevSid=null, pend=0;
+    for(let ei=0;ei<els.length;ei++){
+      const el=els[ei];
+      if(el.localName==='p'){ const L=await layoutPara(el,width); const nx=els[ei+1]; const nsid=nx&&nx.localName==='p'?sidOf(nx):null;
+        if(L.ctx&&prevSid===L.sid) L.before=0; if(L.ctx&&nsid===L.sid) L.after=0; prevSid=L.sid;
+        y+=Math.max(pend,L.before); pend=0; const top0=y; const lns=[]; for(const ln of L.lines){ lns.push({ln,y}); y+=ln.H; } items.push({k:'p',L,y:top0,lns,h:y-top0}); pend=L.after; }
+      else if(el.localName==='tbl'){ prevSid=null; y+=pend; pend=0; const T=await layoutTable(el,width); let th=0; for(const r of T.rows) th+=r.h; items.push({k:'t',T,y,h:th}); y+=th; }
+    }
+    y+=pend;
+    return {items,h:y};
+  }
+  function drawBlocks(page,ph,lay,left,top,ctx){
+    for(const it of lay.items){
+      if(it.k==='p'){ paraDeco(page,ph,it.L,left,top+it.y,it.h); for(const q of it.lns) drawLine(page,ph,it.L,q.ln,left,top+q.y,ctx); }
+      else{ let yy=top+it.y; for(let ri=0;ri<it.T.rows.length;ri++){ drawRow(page,ph,it.T,ri,left,yy,ctx); yy+=it.T.rows[ri].h; } }
+    }
+  }
+
+  /* ---- headers and footers ---- */
+  const hfCache=new Map();
+  async function loadHF(rid,width){
+    if(!rid) return null; const key=rid+'|'+width; if(hfCache.has(key)) return hfCache.get(key);
+    let res=null; const rel=C.rels[rid];
+    if(rel){ const path='word/'+rel.target.replace(/^\.?\/?(word\/)?/,''); const x=await rd(path); const d=dxParse(x);
+      if(d){ const root=d.documentElement; const els=[...root.children].filter(c=>c.localName==='p'||c.localName==='tbl'); res=await layoutBlocks(els,width); } }
+    hfCache.set(key,res); return res;
+  }
+
+  /* ---- page flow ---- */
+  const pages=[]; let page=null,ph=0,y=0,sectCur=null,bodyTop=0,bodyBottom=0,pageSize=null;
+  const startPage=(hard)=>{ topHard=!!hard; page=C.doc.addPage([pageSize.w,pageSize.h]); ph=pageSize.h; y=bodyTop; pages.push({page,ph,sect:sectCur,pg:pageSize}); ctxPage.page=pages.length; ctxPage.total=pages.length; };
+  let blockCount=0, topHard=true;
+  for(let si=0;si<sections.length;si++){
+    const sec=sections[si]; const sc=sec.sect?pgOf(sec.sect):(sectCur||pgOf(dd.createElementNS(W_NS,'w:sectPr')));
+    if(sectCur) for(const k of ['hdefault','fdefault','hfirst','ffirst']) if(!sc.refs[k]&&sectCur.refs[k]) sc.refs[k]=sectCur.refs[k];
+    const cont=sec.sect&&dxA(dxKid(sec.sect,'type'),'val')==='continuous'&&si>0&&sectCur&&Math.abs(sectCur.w-sc.w)<1&&Math.abs(sectCur.h-sc.h)<1;
+    sc.idx=si; sectCur=sc; pageSize=sc;
+    const textW=sc.w-sc.left-sc.right;
+    const hdrDefault=await loadHF(sc.refs.hdefault,textW), ftrDefault=await loadHF(sc.refs.fdefault,textW);
+    const hdrFirst=sc.titlePg?await loadHF(sc.refs.hfirst,textW):null, ftrFirst=sc.titlePg?await loadHF(sc.refs.ffirst,textW):null;
+    sc.hdr0=hdrDefault; sc.ftr0=ftrDefault; sc.hdr1=sc.titlePg?hdrFirst:null; sc.ftr1=sc.titlePg?ftrFirst:null;
+    bodyTop=Math.max(sc.top,(hdrDefault?sc.hdr+hdrDefault.h:0)); bodyBottom=sc.h-Math.max(sc.bottom,(ftrDefault?sc.ftr+ftrDefault.h:0));
+    if(!(bodyBottom>bodyTop+20)){ bodyTop=sc.top; bodyBottom=sc.h-sc.bottom; }
+    if(!cont){ startPage(true); pages[pages.length-1].first=true; }
+    let prevSid=null, pend=0; const lc=new Map();
+    const getL=async el=>{ if(!lc.has(el)) lc.set(el,el.localName==='p'?await layoutPara(el,textW):await layoutTable(el,textW)); return lc.get(el); };
+    for(let bi=0;bi<sec.blocks.length;bi++){
+      const el=sec.blocks[bi];
+      if(++blockCount%25===0){ setStatus(status,'Building page '+pages.length+'…'); await tick(); }
+      if(el.localName==='p'){
+        const L=await getL(el);
+        const nx=sec.blocks[bi+1]; const nsid=nx&&nx.localName==='p'?sidOf(nx):null;
+        if(L.ctx&&prevSid===L.sid) L.before=0; if(L.ctx&&nsid===L.sid) L.after=0; prevSid=L.sid;
+        if(L.pbb&&y>bodyTop+0.5){ startPage(true); pend=0; }
+        let gap=Math.max(pend,L.before); if(y<=bodyTop+0.5&&!topHard) gap=0; y+=gap; pend=0;
+        const lines=L.lines, n=lines.length;
+        /* keep a heading with the paragraph after it */
+        if(L.keepNext&&nx){ const N=await getL(nx); const h2=nx.localName==='p'?(N.lines[0]?N.lines[0].H:0):(N.rows[0]?N.rows[0].h:0); let tot=0; for(const q of lines) tot+=q.H; tot+=h2+Math.max(L.after,nx.localName==='p'?N.before:0);
+          if(y+tot>bodyBottom+0.5&&y>bodyTop+0.5&&tot<bodyBottom-bodyTop){ startPage(false); } }
+        let li=0;
+        while(li<n){
+          let k=li, yy=y;
+          while(k<n){ const H=lines[k].H; if(yy+H>bodyBottom+0.5&&!(k===li&&y<=bodyTop+0.5)) break; yy+=H; k++; if(lines[k-1].pb) break; }
+          const brk=k>0&&lines[k-1].pb;
+          if(k<n&&!brk){
+            const fit=k-li;
+            if(li===0&&fit===1&&n>=2) k=li;
+            else if(n-k===1&&fit>=2) k--;
+          }
+          if(k===li){ if(y>bodyTop+0.5){ startPage(false); continue; } k=li+1; }
+          for(let j=li;j<k;j++){ paraDeco(page,ph,L,sc.left,y,lines[j].H); drawLine(page,ph,L,lines[j],sc.left,y,ctxPage); y+=lines[j].H; }
+          const pbk=lines[k-1].pb; li=k;
+          if(pbk){ startPage(true); } else if(li<n){ startPage(false); }
+        }
+        pend=y<=bodyTop+0.5?0:L.after;
+      }else{
+        prevSid=null; y+=pend; pend=0;
+        const T=await getL(el);
+        for(let ri=0;ri<T.rows.length;ri++){
+          const rh=T.rows[ri].h;
+          if(y+rh>bodyBottom+0.5&&y>bodyTop+0.5&&rh<bodyBottom-bodyTop) startPage(false);
+          drawRow(page,ph,T,ri,sc.left,y,ctxPage); y+=rh;
+        }
+      }
+    }
+  }
+  await flushImages();
+  /* headers, footers and page numbers */
+  const total=pages.length; let firstOfSection=new Set();
+  for(let i=0;i<pages.length;i++){
+    const pg=pages[i]; const sc=pg.sect; const ctx={page:i+1,total};
+    const isFirst=pg.first&&sc.titlePg;
+    const hd=isFirst?(sc.hdr1):sc.hdr0, ft=isFirst?(sc.ftr1):sc.ftr0;
+    if(hd) drawBlocks(pg.page,pg.ph,hd,sc.left,sc.hdr,ctx);
+    if(ft) drawBlocks(pg.page,pg.ph,ft,sc.left,sc.h-sc.ftr-ft.h,ctx);
+  }
+  await flushImages();
+  return C.doc;
+}
+
 TOOLS.word2pdf={title:'Word → PDF',desc:'Turn a Word (.docx) file into a PDF.',build(root){
   const status=h('p',{class:'status','aria-live':'polite'}); let file=null;
   const btn=h('button',{class:'btn primary',type:'button',disabled:true,text:'Convert to PDF'});
@@ -2533,9 +3112,13 @@ TOOLS.word2pdf={title:'Word → PDF',desc:'Turn a Word (.docx) file into a PDF.'
     setStatus(status,'Opening…');
     let zip; try{ zip=await JSZip.loadAsync(await file.arrayBuffer()); }catch(e){ throw new Error('Could not open this file. Is it a real .docx?'); }
     const f=zip.file('word/document.xml'); if(!f) throw new Error('This does not look like a .docx file.');
-    const blocks=parseDocxXml(await f.async('string'));
-    if(!blocks.some(b=>b.text.trim())) throw new Error('This document has no text.');
-    const doc=await blocksToPdf(blocks,status);
+    let doc=null;
+    try{ doc=await docxToPdf(zip,status); }catch(e){ console.error(e); doc=null; }
+    if(!doc||!doc.getPageCount()){
+      const blocks=parseDocxXml(await f.async('string'));
+      if(!blocks.some(b=>b.text.trim())) throw new Error('This document has no text.');
+      doc=await blocksToPdf(blocks,status);
+    }
     await saveDoc(status,file.name.replace(/\.docx$/i,'')+'.pdf',doc);
   }));
   root.append(dz,info,h('div',{class:'actions'},btn),status);
