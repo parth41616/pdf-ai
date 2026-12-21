@@ -1806,13 +1806,16 @@ async function ocrPdfParas(d,getPdf,lang,status){
 function ocrTidy(t,lang){ t=String(t||''); if(/chi_/.test(lang||'')){ const C='[\\u3000-\\u303f\\u3400-\\u9fff\\uff00-\\uffef]'; const re=new RegExp('('+C+')[ \\t]+(?='+C+')','g'); t=t.replace(re,'$1'); } return t; }
 TOOLS.compress={title:'Compress PDF',desc:'Make a PDF smaller for email or upload.',build(root){
   const status=h('p',{class:'status','aria-live':'polite'}); let d=null,result=null;
-  const tkb=h('input',{type:'number',min:20,max:20000,value:500,inputmode:'numeric'}); const tkbF=field('Target size in KB',tkb); tkbF.hidden=true;
+  const tsz=[]; for(let k=100;k<=1000;k+=100) tsz.push([String(k),k+' KB']); tsz.push(['custom','Other size…']);
+  const tSel=selectField('Target size',tsz,'500'); tSel.node.hidden=true;
+  const tkb=h('input',{type:'number',min:20,max:20000,value:150,inputmode:'numeric',placeholder:'KB'}); const tkbF=field('Type size in KB',tkb); tkbF.hidden=true;
+  const showT=()=>{ const on=mode.input.value==='target'; tSel.node.hidden=!on; tkbF.hidden=!(on&&tSel.input.value==='custom'); };
   const mode=selectField('Method',[['sharp','Sharp text (keeps text, shrinks pictures inside)'],['target','Target size (choose a size in KB)'],['tidy','Tidy only (keeps text sharp, small saving)'],['low','Strong (pages become images, smallest)'],['mid','Balanced (pages become images)'],['high','Gentle (pages become images, best look)']],'mid');
   const btn=h('button',{class:'btn primary',type:'button',disabled:true,text:'Compress'});
   const resText=h('p',{class:'small'}); resText.style.margin='0'; const saveBtn=h('button',{class:'btn primary',type:'button',text:'Save compressed PDF'});
   const box=h('div',{class:'result'},resText,h('div',{class:'actions'},saveBtn)); box.hidden=true;
   const note=h('p',{class:'muted small',text:'Sharp text keeps text selectable and only shrinks the pictures inside. Image methods turn every page into a picture, so text can no longer be selected or searched. Target size picks the best quality that fits your size.'});
-  mode.input.addEventListener('change',()=>{ tkbF.hidden=mode.input.value!=='target'; });
+  mode.input.addEventListener('change',showT); tSel.input.addEventListener('change',showT);
   const [dz,info]=pdfPicker(status,nd=>{ d=nd; result=null; box.hidden=true; btn.disabled=false; });
   const PRESETS={low:[72,0.5,1400],mid:[110,0.65,1900],high:[150,0.8,2600]};
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
@@ -1823,7 +1826,7 @@ TOOLS.compress={title:'Compress PDF',desc:'Make a PDF smaller for email or uploa
       const doc=await loadLibD(d); const r=await sharpShrink(doc,t=>setStatus(status,t)); bytes=await doc.save({useObjectStreams:true});
       if(!r.n) setStatus(status,'No big JPEG pictures found, so only tidied. Try Target size or Balanced.');
     }else if(m==='target'){
-      const kb=Math.round(+tkb.value); if(!(kb>=20&&kb<=20000)) throw new Error('Type a size between 20 and 20000 KB.');
+      const kb=tSel.input.value==='custom'?Math.round(+tkb.value):+tSel.input.value; if(!(kb>=20&&kb<=20000)) throw new Error('Type a size between 20 and 20000 KB.');
       const r=await fitPdf(new File([d.bytes],d.name+'.pdf',{type:'application/pdf'}),kb*1024,false,t=>setStatus(status,t)); bytes=r.bytes;
       if(bytes.length>kb*1024) setStatus(status,'Could not reach '+kb+' KB. This is the smallest it could go.','err');
     }else{
@@ -1848,7 +1851,7 @@ TOOLS.compress={title:'Compress PDF',desc:'Make a PDF smaller for email or uploa
     box.hidden=false; setStatus(status,'');
   }));
   saveBtn.addEventListener('click',()=>guarded(saveBtn,status,()=>saveReport(status,result.name,pdfBlob(result.bytes))));
-  root.append(dz,info,h('div',{class:'fields'},mode.node,tkbF),note,h('div',{class:'actions'},btn),box,status);
+  root.append(dz,info,h('div',{class:'fields'},mode.node,tSel.node,tkbF),note,h('div',{class:'actions'},btn),box,status);
 }};
 
 /* ---------- set exact file size ---------- */
