@@ -5307,7 +5307,7 @@ try{ if('launchQueue' in window&&window.launchQueue.setConsumer) window.launchQu
 try{
   window.addEventListener('beforeinstallprompt',ev=>{ev.preventDefault(); window.__pwaEv=ev; const bt=document.getElementById('pwaInstall'); if(bt) bt.hidden=false;});
   if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='127.0.0.1'||location.hostname==='localhost') && document.querySelector('link[rel=manifest]')){
-    window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+    window.addEventListener('load',()=>{ const had=!!navigator.serviceWorker.controller; let rl=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(had&&!rl){ rl=true; location.reload(); } }); navigator.serviceWorker.register('sw.js').then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{}); });
   }
 }catch(e){}
 if(!window.PDFLib||!window.pdfjsLib||!window.JSZip){
