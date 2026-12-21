@@ -146,7 +146,7 @@ h2{font:800 22px/1.15 var(--font-head);margin:0;letter-spacing:-.02em}
 .result{padding:12px;border-radius:8px;background:var(--accent-soft);display:flex;flex-direction:column;gap:8px}
 footer{color:var(--muted);font-size:13px}
 .fields .wide{grid-column:1/-1}
-.cmprow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cmprow{display:grid;grid-template-columns:1fr;gap:10px}
 .cmprow>*{min-width:0}
 .cmprow select{font-size:14px;text-overflow:ellipsis}
 .cmprow [hidden]{display:none}
@@ -1812,15 +1812,15 @@ function ocrTidy(t,lang){ t=String(t||''); if(/chi_/.test(lang||'')){ const C='[
 TOOLS.compress={title:'Compress PDF',desc:'Make a PDF smaller for email or upload.',build(root){
   const status=h('p',{class:'status','aria-live':'polite'}); let d=null,result=null;
   const tsz=[]; for(let k=100;k<=1000;k+=100) tsz.push([String(k),k+' KB']); tsz.push(['custom','Other size…']);
-  const tSel=selectField('Target size',[['','No target'],...tsz],'');
+  const tSel=selectField('Target size',tsz,'500');
   const tkb=h('input',{type:'number',min:20,max:20000,value:150,inputmode:'numeric',placeholder:'KB'}); const tkbF=field('Type size in KB',tkb); tkbF.hidden=true;
   const showT=()=>{ tkbF.hidden=tSel.input.value!=='custom'; };
   const mode=selectField('Method',[['sharp','Sharp text (keeps text, shrinks pictures inside)'],['target','Target size (choose a size in KB)'],['tidy','Tidy only (keeps text sharp, small saving)'],['low','Strong (pages become images, smallest)'],['mid','Balanced (pages become images)'],['high','Gentle (pages become images, best look)']],'mid');
   const btn=h('button',{class:'btn primary',type:'button',disabled:true,text:'Compress'});
   const resText=h('p',{class:'small'}); resText.style.margin='0'; const saveBtn=h('button',{class:'btn primary',type:'button',text:'Save compressed PDF'});
   const box=h('div',{class:'result'},resText,h('div',{class:'actions'},saveBtn)); box.hidden=true;
-  const note=h('p',{class:'muted small',text:'Sharp text keeps text selectable and only shrinks the pictures inside. Image methods turn every page into a picture, so text can no longer be selected or searched. Target size picks the best quality that fits your size.'});
-  mode.input.addEventListener('change',()=>{ if(mode.input.value==='target'&&!tSel.input.value){ tSel.input.value='500'; } if(mode.input.value!=='target') tSel.input.value=''; showT(); }); tSel.input.addEventListener('change',()=>{ if(tSel.input.value) mode.input.value='target'; else if(mode.input.value==='target') mode.input.value='mid'; showT(); });
+  const note=h('p',{class:'muted small',text:'Pick the size you need. The best quality that fits is chosen. If the size is very small, pages may become pictures and text can no longer be selected.'});
+  mode.input.value='target'; tSel.input.addEventListener('change',showT);
   const [dz,info]=pdfPicker(status,nd=>{ d=nd; result=null; box.hidden=true; btn.disabled=false; });
   const PRESETS={low:[72,0.5,1400],mid:[110,0.65,1900],high:[150,0.8,2600]};
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
@@ -1856,7 +1856,7 @@ TOOLS.compress={title:'Compress PDF',desc:'Make a PDF smaller for email or uploa
     box.hidden=false; setStatus(status,'');
   }));
   saveBtn.addEventListener('click',()=>guarded(saveBtn,status,()=>saveReport(status,result.name,pdfBlob(result.bytes))));
-  root.append(dz,info,h('div',{class:'fields cmprow'},mode.node,tSel.node,tkbF),note,h('div',{class:'actions'},btn),box,status);
+  root.append(dz,info,h('div',{class:'fields cmprow'},tSel.node,tkbF),note,h('div',{class:'actions'},btn),box,status);
 }};
 
 /* ---------- set exact file size ---------- */
