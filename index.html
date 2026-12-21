@@ -146,6 +146,8 @@ h2{font:800 22px/1.15 var(--font-head);margin:0;letter-spacing:-.02em}
 .result{padding:12px;border-radius:8px;background:var(--accent-soft);display:flex;flex-direction:column;gap:8px}
 footer{color:var(--muted);font-size:13px}
 .fields .wide{grid-column:1/-1}
+.addmore{position:relative;overflow:hidden;display:inline-flex;margin:4px 0 10px;cursor:pointer;border-style:dashed}
+.addmore[hidden]{display:none}
 .bizhero{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 14px;border-radius:14px;background:rgba(110,130,230,.13);font-size:14px}
 .bizhero .bzi{font-size:26px;line-height:1}
 .bizsec{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.25)}
@@ -667,16 +669,21 @@ TOOLS.merge={title:'Merge PDFs',desc:'Combine several PDFs into one file. Use th
       h('div',{class:'grow'},h('div',{class:'name',text:f.name+'.pdf'}),h('div',{class:'muted small',text:f.pages+' pages · '+fmt(f.size)})),
       iconBtn('↑','Move up',()=>move(i,-1),i===0),iconBtn('↓','Move down',()=>move(i,1),i===files.length-1),
       iconBtn('✕','Remove',()=>{ files.splice(i,1); render(); }))));
-    btn.disabled=files.length<2;
+    btn.disabled=files.length<2; moreBtn.hidden=!files.length; moreBtn.firstElementChild.nextSibling.textContent=files.length+(files.length===1?' PDF added · ':' PDFs added · ')+'+ Add another PDF';
     if(files.length<2) setStatus(status,files.length?'Add at least one more PDF.':'');
   }
-  const dz=dropzone({kind:'pdf',multiple:true,label:'Add PDFs',onFiles:async fs=>{
+  const addFiles=async fs=>{
     for(const f of fs){
       try{ setStatus(status,'Opening '+f.name+'…'); files.push(await openPdfFile(f)); setStatus(status,''); }
       catch(e){ setStatus(status,f.name+': '+e.message,'err'); }
     }
     render();
-  }});
+  };
+  const dz=dropzone({kind:'pdf',multiple:true,label:'Add PDFs',onFiles:addFiles});
+  const moreIn=h('input',{type:'file',class:'fileinput',accept:'application/pdf,.pdf',multiple:true});
+  moreIn.addEventListener('click',()=>{ moreIn.value=''; });
+  moreIn.addEventListener('change',()=>{ const fs=[...moreIn.files]; if(fs.length) addFiles(fs); });
+  const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add another PDF'}));
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create();
     for(let i=0;i<files.length;i++){
@@ -696,7 +703,7 @@ TOOLS.merge={title:'Merge PDFs',desc:'Combine several PDFs into one file. Use th
     actions.hidden=true; actions.after(box,bar,dlSt);
   }));
   const actions=h('div',{class:'actions'},btn);
-  root.append(dz,list,actions,status);
+  root.append(dz,list,moreBtn,actions,status);
 }};
 
 TOOLS.organize={title:'Organize pages',desc:'Rotate, delete and reorder pages, then save a new PDF.',build(root){
