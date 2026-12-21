@@ -2147,8 +2147,8 @@ TOOLS.legal={title:'Privacy & Terms',desc:'How MASTER TOOL treats your files, th
 /* ---------- pricing (information page; payments are not switched on yet) ---------- */
 TOOLS.pricing={title:'Pricing',desc:'Everything is free right now. See the plans that will start later.',build(root){
   const plan=(title,price,per,note,points,cls,btn)=>h('div',{class:'plan'+(cls?' '+cls:'')},h('h3',{text:title}),h('div',{class:'price',text:price}),h('p',{class:'muted small',text:per}),...(note?[h('p',{class:'ptag',text:note})]:[]),h('ul',{},points.map(x=>h('li',{text:x}))),btn);
-  const dayp=['Unlimited use of every tool for 24 hours','Find jobs','Business and office tools (Invoice, Quotation, Salary slip, ID card, Visiting card and more)','Unlimited AI tools','No daily limits','No auto-renewal'];
-  const prem=['Unlimited use of every tool','Find jobs','Business and office tools (Invoice, Quotation, Salary slip, ID card, Visiting card and more)','Unlimited AI tools','No daily limits','Use on all your devices'];
+  const dayp=['Unlimited use of every tool for 24 hours','Find jobs','Business and office tools (Invoice, Quotation, Salary slip, ID card, Visiting card and more)','Unlimited AI tools','No auto-renewal'];
+  const prem=['Unlimited use of every tool','Find jobs','Business and office tools (Invoice, Quotation, Salary slip, ID card, Visiting card and more)','Unlimited AI tools','Use on all your devices'];
   root.append(
     h('p',{class:'pbanner',text:'Everything on MASTER TOOL is free right now. You do not need to pay for anything today.'}),
     h('div',{class:'plans'},
