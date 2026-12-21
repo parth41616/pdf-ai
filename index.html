@@ -146,6 +146,9 @@ h2{font:800 22px/1.15 var(--font-head);margin:0;letter-spacing:-.02em}
 .result{padding:12px;border-radius:8px;background:var(--accent-soft);display:flex;flex-direction:column;gap:8px}
 footer{color:var(--muted);font-size:13px}
 .fields .wide{grid-column:1/-1}
+.bizhero{display:flex;gap:12px;align-items:center;padding:12px 14px;margin:0 0 14px;border-radius:14px;background:rgba(110,130,230,.13);font-size:14px}
+.bizhero .bzi{font-size:26px;line-height:1}
+.bizsec{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.65;margin-top:10px;padding-top:8px;border-top:1px solid rgba(128,128,128,.25)}
 .big{font-weight:700;font-size:17px}.okc{color:#0a7a3a}.errc{color:#b42318}
 .tablewrap{overflow-x:auto}.audit{width:100%;border-collapse:collapse;font-size:13px}.audit th,.audit td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .items{display:flex;flex-direction:column;gap:6px;margin:6px 0}
@@ -3623,7 +3626,7 @@ const bizSel=(label,opts,val)=>{ const s=selectOf(opts,val); return {el:field(la
 const bizColor=()=>bizSel('Colour',BIZ_COLORS,BIZ_COLORS[0][0]);
 const lines=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const num=v=>+v||0;
-async function bizNew(size){ const doc=await PDFDocument.create(); const reg=await doc.embedFont(StandardFonts.Helvetica), bold=await doc.embedFont(StandardFonts.HelveticaBold); const W=size?size[0]:595.28,H=size?size[1]:841.89; const c={doc,reg,bold,W,H,page:null}; c.page=doc.addPage([W,H]); return c; }
+async function bizNew(size,fam){ const doc=await PDFDocument.create(); const F=fam==='serif'?[StandardFonts.TimesRoman,StandardFonts.TimesRomanBold]:fam==='mono'?[StandardFonts.Courier,StandardFonts.CourierBold]:[StandardFonts.Helvetica,StandardFonts.HelveticaBold]; const reg=await doc.embedFont(F[0]), bold=await doc.embedFont(F[1]); const W=size?size[0]:595.28,H=size?size[1]:841.89; const c={doc,reg,bold,W,H,page:null}; c.page=doc.addPage([W,H]); return c; }
 const bizW=(c,s,size,b)=>textWidth(b?c.bold:c.reg,String(s),size,b);
 async function bizT(c,s,x,top,size,o={}){ s=String(s??''); if(!s) return; let X=x; if(o.align==='right') X=x-bizW(c,s,size,o.bold); else if(o.align==='center') X=x-bizW(c,s,size,o.bold)/2; await drawLine(c.doc,c.page,o.bold?c.bold:c.reg,s,X,top,size,o.hex||'#111111',o.bold); }
 function bizR(c,x,top,w,hh,fill,stroke,bw){ const o={x,y:c.H-top-hh,width:w,height:hh}; if(fill) o.color=hexToRgb(fill); if(stroke){ o.borderColor=hexToRgb(stroke); o.borderWidth=bw||0.8; } c.page.drawRectangle(o); }
@@ -3638,7 +3641,7 @@ async function bizPhoto(file,ratio){
     return b64decode(c.toDataURL('image/png').split(',')[1]);
   } finally { URL.revokeObjectURL(url); }
 }
-function bizPdfTool(btnText,ui,make,fileName){
+function bizPdfTool(btnText,ui,make,fileName,hero){
   return root=>{
     const status=h('p',{class:'status','aria-live':'polite'}); const u=ui();
     const btn=h('button',{class:'btn primary',type:'button',text:btnText});
@@ -3646,6 +3649,7 @@ function bizPdfTool(btnText,ui,make,fileName){
       const v=u.get(); setStatus(status,'Building…'); await tick();
       const doc=await make(v,status); await saveDoc(status,fileName(v),doc);
     }));
+    hero=hero||{icon:'📄',tip:'Fill in the details below, then save a ready-to-use PDF. Everything stays on your device.'}; root.append(h('div',{class:'bizhero'},h('span',{class:'bzi',text:hero.icon||'📄'}),h('span',{text:hero.tip||''})));
     root.append(h('div',{class:'fields'},...u.els),...(u.more||[]),h('div',{class:'actions'},btn),status);
   };
 }
@@ -3658,41 +3662,85 @@ function itemsEditor(rows0){
   return {el,get:()=>[...box.children].map(r=>{ const i=r.querySelectorAll('input'); return {d:i[0].value.trim(),q:num(i[1].value),r:num(i[2].value)}; }).filter(x=>x.d||x.r)};
 }
 /* Invoice, Quotation, Purchase order */
+const BIZ_COLORS2=[['#1f4fbf','Blue'],['#0f766e','Teal'],['#12704a','Green'],['#7a3fd0','Purple'],['#a8205a','Pink'],['#c2410c','Orange'],['#b91c1c','Red'],['#b8860b','Gold'],['#1e293b','Navy'],['#222222','Black']];
+async function bizLogoImg(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('Could not open the logo image.')); i.src=url; });
+    const k=Math.min(1,500/Math.max(im.width,im.height)); const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(im.width*k)); c.height=Math.max(1,Math.round(im.height*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return {bytes:b64decode(c.toDataURL('image/png').split(',')[1]),w:c.width,h:c.height};
+  } finally { URL.revokeObjectURL(url); }
+}
 function itemsDocTool(cfg){
   const ui=()=>{
     const biz=bizIn('Your business name',''),addr=bizArea('Your address and phone','',3),party=bizIn(cfg.party,''),paddr=bizArea('Their address','',3);
     const no=bizIn('Number',cfg.prefix+'-001'),date=bizIn('Date',new Date().toISOString().slice(0,10),'','date'),due=bizIn(cfg.due,'','','date');
-    const cur=bizIn('Currency symbol','₹'),tax=bizIn('Tax % (GST)','0','','number'),col=bizColor();
-    const it=itemsEditor([['','1','']]),notes=bizArea('Notes or terms','',3);
-    return {els:[biz.el,no.el,addr.el,party.el,date.el,paddr.el,due.el,cur.el,tax.el,col.el,it.el,notes.el],
-      get:()=>({biz:biz.i.value.trim(),addr:lines(addr.i.value),party:party.i.value.trim(),paddr:lines(paddr.i.value),no:no.i.value.trim(),date:date.i.value,due:due.i.value,cur:cur.i.value||'₹',tax:num(tax.i.value),color:col.i.value,items:it.get(),notes:lines(notes.i.value)})};
+    const cur=bizIn('Currency symbol','₹'),tax=bizIn('Tax % (GST)','0','','number'),disc=bizIn('Discount %','0','','number'),ship=bizIn('Extra charges (shipping etc.)','0','','number');
+    const tpl=bizSel('Design',[['band','Classic band'],['side','Side stripe'],['minimal','Minimal'],['bold','Bold header'],['frame','Framed']],'band');
+    const col=bizSel('Colour',BIZ_COLORS2,BIZ_COLORS2[0][0]);
+    const fam=bizSel('Font style',[['sans','Clean (Helvetica)'],['serif','Classic (Times)'],['mono','Typewriter (Courier)']],'sans');
+    const paper=bizSel('Paper',[['a4','A4'],['letter','Letter']],'a4');
+    const wm=bizSel('Watermark',[['','None'],['PAID','PAID'],['DRAFT','DRAFT'],['ORIGINAL','ORIGINAL'],['COPY','COPY'],['CONFIDENTIAL','CONFIDENTIAL']],'');
+    const stripe=bizSel('Table rows',[['zebra','Striped'],['lines','Lines'],['plain','Plain']],'zebra');
+    const logo=h('input',{type:'file',accept:'image/*'}); const logoEl=field('Logo (optional)',logo);
+    const it=itemsEditor([['','1','']]),notes=bizArea('Notes or terms','',3),bank=bizArea('Bank / payment details (optional)','',3),thanks=bizIn('Closing message (optional)','Thank you for your business!'),sign=bizIn('Signature name (optional)','');
+    const sec=t=>h('div',{class:'bizsec wide',text:t});
+    return {els:[sec('1 · Look'),tpl.el,col.el,fam.el,paper.el,wm.el,stripe.el,logoEl,sec('2 · Details'),biz.el,no.el,addr.el,party.el,date.el,paddr.el,due.el,sec('3 · Items and totals'),it.el,cur.el,tax.el,disc.el,ship.el,sec('4 · Extras'),notes.el,bank.el,thanks.el,sign.el],
+      get:()=>({biz:biz.i.value.trim(),addr:lines(addr.i.value),party:party.i.value.trim(),paddr:lines(paddr.i.value),no:no.i.value.trim(),date:date.i.value,due:due.i.value,cur:cur.i.value||'₹',tax:num(tax.i.value),disc:Math.min(100,num(disc.i.value)),ship:num(ship.i.value),color:col.i.value,tpl:tpl.i.value,fam:fam.i.value,paper:paper.i.value,wm:wm.i.value,stripe:stripe.i.value,logo:logo.files[0]||null,items:it.get(),notes:lines(notes.i.value),bank:lines(bank.i.value),thanks:thanks.i.value.trim(),sign:sign.i.value.trim()})};
   };
   const make=async v=>{
     if(!v.items.length) throw new Error('Add at least one item first.');
-    const c=await bizNew(); const M=44, acc=v.color;
-    const header=async()=>{ bizR(c,0,0,c.W,92,acc); await bizT(c,cfg.title,M,30,28,{bold:true,hex:'#ffffff'}); await bizT(c,cfg.numLabel+': '+v.no,c.W-M,34,11,{align:'right',hex:'#ffffff',bold:true}); await bizT(c,v.date,c.W-M,52,10,{align:'right',hex:'#ffffff'}); if(v.due) await bizT(c,cfg.due+': '+v.due,c.W-M,67,10,{align:'right',hex:'#ffffff'}); };
-    await header();
-    let y=116; await bizT(c,v.biz,M,y,14,{bold:true}); let ya=y+20; for(const l of v.addr){ await bizT(c,l,M,ya,10,{hex:'#555555'}); ya+=14; }
-    await bizT(c,cfg.party,330,y,9,{bold:true,hex:acc}); await bizT(c,v.party,330,y+14,12,{bold:true}); let yb=y+34; for(const l of v.paddr){ await bizT(c,l,330,yb,10,{hex:'#555555'}); yb+=14; }
+    const size=v.paper==='letter'?[612,792]:null; const c=await bizNew(size,v.fam); const M=v.tpl==='side'?52:44, acc=v.color, W=c.W, H=c.H;
+    const logo=v.logo?await bizLogoImg(v.logo):null; const logoImg=logo?await c.doc.embedPng(logo.bytes):null;
+    const dark='#111111', white='#ffffff';
+    const drawLogo=(x,top,maxW,maxH)=>{ if(!logoImg) return 0; const k=Math.min(maxW/logo.w,maxH/logo.h); const w=logo.w*k,h2=logo.h*k; c.page.drawImage(logoImg,{x,y:H-top-h2,width:w,height:h2}); return w; };
+    const wmark=()=>{ if(!v.wm) return; const sz=v.wm.length>6?64:96; const tw=c.bold.widthOfTextAtSize(v.wm,sz); const th=35*Math.PI/180; c.page.drawText(v.wm,{x:W/2-(tw/2)*Math.cos(th)+(sz/3)*Math.sin(th),y:H/2-(tw/2)*Math.sin(th)-(sz/3)*Math.cos(th),size:sz,font:c.bold,color:hexToRgb(acc),opacity:0.09,rotate:PDFLib.degrees(35)}); };
+    const filledHead=v.tpl==='band'||v.tpl==='bold'; const headH=v.tpl==='bold'?128:92;
+    const chrome=()=>{ if(v.tpl==='side') bizR(c,0,0,16,H,acc); if(v.tpl==='frame') bizR(c,20,20,W-40,H-40,null,acc,1.6); wmark(); };
+    const header=async()=>{
+      chrome(); if(filledHead){ bizR(c,0,0,W,headH,v.tpl==='bold'?'#1a1a1a':acc); if(v.tpl==='bold') bizR(c,0,headH-6,W,6,acc); }
+      const lw=logoImg?drawLogo(M,v.tpl==='minimal'||v.tpl==='side'||v.tpl==='frame'?30:(headH-56)/2+2,70,54):0; const tx=M+(lw?lw+12:0);
+      if(filledHead){
+        if(v.tpl==='bold'){ await bizT(c,cfg.title,tx,36,34,{bold:true,hex:white}); await bizT(c,v.no?cfg.numLabel+': '+v.no:'',tx,80,11,{hex:'#dddddd'}); await bizT(c,v.date,W-M,40,11,{align:'right',hex:white,bold:true}); if(v.due) await bizT(c,cfg.due+': '+v.due,W-M,58,10,{align:'right',hex:'#dddddd'}); }
+        else { await bizT(c,cfg.title,tx,30,28,{bold:true,hex:white}); await bizT(c,cfg.numLabel+': '+v.no,W-M,34,11,{align:'right',hex:white,bold:true}); await bizT(c,v.date,W-M,52,10,{align:'right',hex:white}); if(v.due) await bizT(c,cfg.due+': '+v.due,W-M,67,10,{align:'right',hex:white}); }
+        return v.tpl==='bold'?152:116;
+      }
+      const top=v.tpl==='frame'?40:30; await bizT(c,cfg.title,tx,top,v.tpl==='minimal'?24:30,{bold:true,hex:acc});
+      await bizT(c,cfg.numLabel+': '+v.no,W-M,top+4,11,{align:'right',bold:true}); await bizT(c,v.date,W-M,top+20,10,{align:'right',hex:'#555555'}); if(v.due) await bizT(c,cfg.due+': '+v.due,W-M,top+34,10,{align:'right',hex:'#555555'});
+      const ly=top+(v.tpl==='minimal'?38:46); bizL(c,M,ly,W-M,ly,acc,v.tpl==='minimal'?0.8:2.2); return ly+24;
+    };
+    let y=await header();
+    await bizT(c,v.biz,M,y,14,{bold:true}); let ya=y+20; for(const l of v.addr){ await bizT(c,l,M,ya,10,{hex:'#555555'}); ya+=14; }
+    const PX=Math.round(W*0.56); await bizT(c,cfg.party,PX,y,9,{bold:true,hex:acc}); await bizT(c,v.party,PX,y+14,12,{bold:true}); let yb=y+34; for(const l of v.paddr){ await bizT(c,l,PX,yb,10,{hex:'#555555'}); yb+=14; }
     y=Math.max(ya,yb)+18;
-    const cols={n:M+4,d:M+26,q:372,r:452,a:c.W-M-4};
-    const th=async()=>{ bizR(c,M,y,c.W-2*M,24,acc); await bizT(c,'#',cols.n,y+7,9,{bold:true,hex:'#ffffff'}); await bizT(c,'Item description',cols.d,y+7,9,{bold:true,hex:'#ffffff'}); await bizT(c,'Qty',cols.q,y+7,9,{bold:true,hex:'#ffffff',align:'right'}); await bizT(c,'Rate',cols.r,y+7,9,{bold:true,hex:'#ffffff',align:'right'}); await bizT(c,'Amount',cols.a,y+7,9,{bold:true,hex:'#ffffff',align:'right'}); y+=24; };
+    const cols={n:M+4,d:M+26,q:W-M-170,r:W-M-90,a:W-M-4};
+    const th=async()=>{ const fill=v.tpl!=='minimal'&&v.tpl!=='frame'; const tc=fill?white:acc; if(fill) bizR(c,M,y,W-2*M,24,v.tpl==='bold'?'#1a1a1a':acc); else { if(v.tpl==='frame') bizR(c,M,y,W-2*M,24,'#f3f4f8'); bizL(c,M,y+24,W-M,y+24,acc,1.4); }
+      await bizT(c,'#',cols.n,y+7,9,{bold:true,hex:tc}); await bizT(c,'Item description',cols.d,y+7,9,{bold:true,hex:tc}); await bizT(c,'Qty',cols.q,y+7,9,{bold:true,hex:tc,align:'right'}); await bizT(c,'Rate',cols.r,y+7,9,{bold:true,hex:tc,align:'right'}); await bizT(c,'Amount',cols.a,y+7,9,{bold:true,hex:tc,align:'right'}); y+=24; };
     await th(); let sub=0;
     for(let i=0;i<v.items.length;i++){
       const it=v.items[i], amt=it.q*it.r; sub+=amt; const dl=wrapText(c.reg,it.d,10,false,cols.q-cols.d-50); const rh=Math.max(24,dl.length*14+10);
-      if(y+rh>c.H-170){ c.page=c.doc.addPage([c.W,c.H]); y=44; await th(); }
-      if(i%2===1) bizR(c,M,y,c.W-2*M,rh,'#f3f4f8');
+      if(y+rh>H-190){ c.page=c.doc.addPage([W,H]); chrome(); y=44; await th(); }
+      if(v.stripe==='zebra'&&i%2===1) bizR(c,M,y,W-2*M,rh,'#f3f4f8');
       await bizT(c,i+1,cols.n,y+7,10); let yy=y+7; for(const l of dl){ await bizT(c,l,cols.d,yy,10); yy+=14; }
       await bizT(c,String(it.q),cols.q,y+7,10,{align:'right'}); await bizT(c,bizMoney(v.cur,it.r),cols.r,y+7,10,{align:'right'}); await bizT(c,bizMoney(v.cur,amt),cols.a,y+7,10,{align:'right'}); y+=rh;
+      if(v.stripe==='lines') bizL(c,M,y,W-M,y,'#dddddd',0.6);
     }
-    bizL(c,M,y,c.W-M,y,'#cccccc'); y+=12; const tx=sub*v.tax/100;
-    const tot=async(label,val,b)=>{ await bizT(c,label,cols.r-40,y,10,{bold:b,align:'right'}); await bizT(c,val,cols.a,y,10,{bold:b,align:'right'}); y+=18; };
-    await tot('Subtotal',bizMoney(v.cur,sub)); if(v.tax) await tot('Tax ('+v.tax+'%)',bizMoney(v.cur,tx));
-    bizR(c,c.W-M-230,y,230,28,acc); await bizT(c,'Total',c.W-M-220,y+8,11,{bold:true,hex:'#ffffff'}); await bizT(c,bizMoney(v.cur,sub+tx),c.W-M-8,y+8,12,{bold:true,hex:'#ffffff',align:'right'}); y+=50;
-    if(v.notes.length){ await bizT(c,'Notes',M,y,9,{bold:true,hex:acc}); y+=14; for(const l of v.notes) for(const w of wrapText(c.reg,l,10,false,c.W-2*M)){ await bizT(c,w,M,y,10,{hex:'#444444'}); y+=14; } }
+    bizL(c,M,y,W-M,y,'#cccccc'); y+=12;
+    const dsc=sub*v.disc/100, tx=(sub-dsc)*v.tax/100, grand=sub-dsc+tx+v.ship;
+    const tot=async(label,val)=>{ await bizT(c,label,cols.r-10,y,10,{align:'right',hex:'#444444'}); await bizT(c,val,cols.a,y,10,{align:'right'}); y+=18; };
+    if(y>H-200){ c.page=c.doc.addPage([W,H]); chrome(); y=50; }
+    await tot('Subtotal',bizMoney(v.cur,sub)); if(v.disc) await tot('Discount ('+v.disc+'%)','- '+bizMoney(v.cur,dsc)); if(v.tax) await tot('Tax ('+v.tax+'%)',bizMoney(v.cur,tx)); if(v.ship) await tot('Extra charges',bizMoney(v.cur,v.ship));
+    y+=4; const solid=v.tpl!=='minimal';
+    if(solid){ bizR(c,W-M-240,y,240,30,v.tpl==='bold'?'#1a1a1a':acc); await bizT(c,'Total',W-M-230,y+9,11,{bold:true,hex:white}); await bizT(c,bizMoney(v.cur,grand),W-M-8,y+8,13,{bold:true,hex:white,align:'right'}); }
+    else { bizL(c,W-M-240,y,W-M,y,acc,1.4); await bizT(c,'Total',W-M-230,y+8,11,{bold:true,hex:acc}); await bizT(c,bizMoney(v.cur,grand),W-M-8,y+7,14,{bold:true,hex:acc,align:'right'}); bizL(c,W-M-240,y+28,W-M,y+28,acc,1.4); }
+    y+=54;
+    const block=async(title,arr)=>{ if(!arr.length) return; if(y>H-110){ c.page=c.doc.addPage([W,H]); chrome(); y=50; } await bizT(c,title,M,y,9,{bold:true,hex:acc}); y+=14; for(const l of arr) for(const w of wrapText(c.reg,l,10,false,W-2*M)){ if(y>H-70){ c.page=c.doc.addPage([W,H]); chrome(); y=50; } await bizT(c,w,M,y,10,{hex:'#444444'}); y+=14; } y+=8; };
+    await block('Notes',v.notes); await block('Payment details',v.bank);
+    if(v.sign||true){ const sy=Math.max(y+20,H-120); if(sy<H-60){ bizL(c,W-M-170,sy,W-M,sy,'#888888',0.8); await bizT(c,v.sign||'Authorised signature',W-M-85,sy+5,9,{align:'center',hex:'#555555'}); } }
+    if(v.thanks){ await bizT(c,v.thanks,W/2,H-(v.tpl==='frame'?48:36),10,{align:'center',bold:true,hex:acc}); }
     return c.doc;
   };
-  return bizPdfTool('Create PDF',ui,make,v=>cfg.file+'-'+(v.no||'1').replace(/[^\w-]+/g,'_')+'.pdf');
+  return bizPdfTool('Create PDF',ui,make,v=>cfg.file+'-'+(v.no||'1').replace(/[^\w-]+/g,'_')+'.pdf',{icon:cfg.icon||'🧾',tip:cfg.tip||'Pick a design, colour and font, add your logo, then save a ready PDF.'});
 }
 TOOLS.bizinvoice={title:'Invoice Generator',desc:'Fill in your details and items, then save a clean invoice PDF. Tax and totals are worked out for you.',build:itemsDocTool({title:'INVOICE',prefix:'INV',numLabel:'Invoice no.',party:'Bill to',due:'Due date',file:'invoice'})};
 TOOLS.bizquote={title:'Quotation Generator',desc:'Make a price quotation PDF for a customer, with items, tax and total.',build:itemsDocTool({title:'QUOTATION',prefix:'QT',numLabel:'Quote no.',party:'Quote for',due:'Valid until',file:'quotation'})};
