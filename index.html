@@ -440,8 +440,9 @@ async function save0(name,data){
   setTimeout(()=>{ URL.revokeObjectURL(url); if(lastDlUrl===url) lastDlUrl=null; },600000);
   return true;
 }
+const LIMITED_IDS=new Set(['unlock','secprotect','secredact','secsign','secexpiry','secshare','scanauto','batch']);
 async function saveReport(status,name,data){
-  lastDlUrl=null; const ok=await save(name,data);
+  lastDlUrl=null; const ok=await save(name,data); if(ok&&LIMITED_IDS.has(active)&&!window.__rec){ window.__rec=1; setTimeout(()=>{window.__rec=0;},800); recordEdit(); }
   setStatus(status,ok?'Done. Saved '+name:'Save cancelled.',ok?'ok':'');
   /* some phone browsers block a download that starts after a long job: give a real tap target that always works */
   if(ok&&lastDlUrl){ status.append(' ',h('a',{href:lastDlUrl,download:name,class:'dllink',text:'File did not download? Tap here to save it.'})); }
@@ -2107,11 +2108,11 @@ TOOLS.pricing={title:'Pricing',desc:'Everything is free right now. See the plans
     h('div',{class:'pfeat'},
       h('h2',{text:'What is free and what has a limit'}),
       h('h3',{text:'Free, with no limit'}),
-      h('ul',{},['Merge, Split, Organize pages, Crop, Search in PDF','Compress PDF and Set file size (always free, no limit)','PDF to Word, Excel, PowerPoint, text and images','Word, Excel, images and text to PDF, Convert images','Unlock, Protect, Redact, Document Scan, QR and Barcode'].map(x=>h('li',{text:x}))),
+      h('ul',{},['Merge, Split, Organize pages, Crop, Search in PDF','Compress PDF and Set file size (always free, no limit)','PDF to Word, Excel, PowerPoint, text and images','Word, Excel, images and text to PDF, Convert images','QR and Barcode'].map(x=>h('li',{text:x}))),
       h('h3',{text:'Free, with a small limit'}),
-      h('ul',{},['PDF editing tools (Watermark, Page numbers, Text or Signature, Online PDF Edit, Document details): 3 uses every hour','AI tools (Summary, Chat with PDF, Translator and others): 3 uses every hour'].map(x=>h('li',{text:x}))),
+      h('ul',{},['PDF editing, Security and Special tools (Watermark, Page numbers, Text or Signature, Online PDF Edit, Document details, Protect, Unlock, Redact, Digital signature, Document Scan, Batch and more): 3 uses every hour. They share one count.','AI tools (Summary, Chat with PDF, Translator and others): 3 uses every hour'].map(x=>h('li',{text:x}))),
       h('h3',{text:'With a paid plan'}),
-      h('ul',{},['Business and office tools: Invoice, Quotation, Salary slip, Agreement, ID card, Visiting card, Forms, QR and Barcode','No hourly limit on PDF editing','Unlimited AI tools (Summary, Chat with PDF, Translator and others)','Use on all your devices'].map(x=>h('li',{text:x})))),
+      h('ul',{},['Business and office tools: Invoice, Quotation, Salary slip, Agreement, ID card, Visiting card, Forms, QR and Barcode','No hourly limit on PDF editing, Security and Special tools','Unlimited AI tools (Summary, Chat with PDF, Translator and others)','Use on all your devices'].map(x=>h('li',{text:x})))),
     h('p',{class:'muted small',text:'Prices are in Indian rupees. Paid plans are not available yet. When they start, this page will show how to pay.'}),
     h('h2',{text:'Questions'}),
     ...[['Are my files uploaded?','No. The tools work on your phone or computer. Your PDF files are not sent to any server. Only the AI tools send the text you choose to the AI.'],
@@ -5235,6 +5236,7 @@ function go(id){
   show(id);
   if(id==='plans'){ try{ panel.scrollIntoView({behavior:'smooth',block:'start'}); }catch(e){} }
 }
+panel.addEventListener('click',e=>{ if(!LIMITED_IDS.has(active)) return; const b=e.target.closest&&e.target.closest('.btn.primary'); if(!b||b.closest('.bizhero')) return; try{ checkEditAllowed(); }catch(err){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); let st=panel.querySelector('.status'); if(!st){ st=h('p',{class:'status','aria-live':'polite'}); panel.append(st); } setStatus(st,err.message,'err'); } },true);
 window.addEventListener('hashchange',()=>{ show(location.hash.slice(1)); if(location.hash==='#shared') owFromShare(); });
 /* ---------- "Open with MASTER TOOL": files sent from the phone's Share menu, or opened from the computer, land here ---------- */
 const OW_TOOLS={
