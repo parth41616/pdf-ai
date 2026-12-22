@@ -5423,7 +5423,7 @@ const PDFAI_FIREBASE={apiKey:'AIzaSyAxqXmAkbF7xQzRGvBtV1VToIGjLpTKTuQ',authDomai
   btn.addEventListener('click',async()=>{
     open(); body.replaceChildren(para('Opening…','muted small'));
     try{ const a=await auth(); if(!a) return viewOff(); user=a.currentUser||user; user?viewIn():viewOut(); }
-    catch(e){ body.replaceChildren(para(e.message||'Something went wrong.','status err')); }
+    catch(e){ const okHost=/(github\.io|web\.app|firebaseapp\.com|localhost|127\.0\.0\.1)$/.test(location.hostname); body.replaceChildren(para(okHost?(e.message||'Something went wrong.'):'Sign in does not work inside this preview page.','status err')); if(!okHost) body.append(para('Open https://parth41616.github.io/pdf-ai/ in Chrome to sign in.','muted small')); }
   });
   try{ if(localStorage.getItem('pdfai.signed')==='1') auth().catch(()=>{}); }catch(e){}
 })();
