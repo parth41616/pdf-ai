@@ -5383,7 +5383,7 @@ async function owFromNative(){
 window.pdfaiNative=owFromNative;
 try{ if('launchQueue' in window&&window.launchQueue.setConsumer) window.launchQueue.setConsumer(async p=>{ try{ const fs=await Promise.all((p.files||[]).map(x=>x.getFile())); openWithFiles(fs); }catch(e){} }); }catch(e){}
 /* ---------- sign in (Google, through Firebase Authentication) ---------- */
-const PDFAI_FIREBASE=null; /* paste your Firebase web config here, like {apiKey:'...',authDomain:'...',projectId:'...',appId:'...'} */
+const PDFAI_FIREBASE={apiKey:'AIzaSyAxqXmAkbF7xQzRGvBtV1VToIGjLpTKTuQ',authDomain:'master-tool-ad1c0.firebaseapp.com',projectId:'master-tool-ad1c0',storageBucket:'master-tool-ad1c0.firebasestorage.app',messagingSenderId:'1034073984621',appId:'1:1034073984621:web:763bc7c15df00115823964'}; /* paste your Firebase web config here, like {apiKey:'...',authDomain:'...',projectId:'...',appId:'...'} */
 (function(){
   const btn=document.getElementById('signbtn'), lbl=document.getElementById('signlbl'), modal=document.getElementById('signmodal'), body=document.getElementById('signbody'), close=document.getElementById('signclose');
   let fb=null, user=null;
