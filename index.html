@@ -18,8 +18,8 @@
 <style>
 /* Layout: one column on a dotted desk. Each job (Basic, Convert, Edit, Optimize, Account) has its own colour that tints its chips, the panel edge and the main button. Marigold is the brand spark. */
 :root{
-  --bg:#f4f2ec; --surface:#ffffff; --ink:#15182e; --muted:#5b5e74; --line:#ddd9cd; --dot:#e2dfd4;
-  --accent:#232a6e; --accent-ink:#ffffff; --accent-soft:#e6e8f5; --pop:#b8862b; --on-pop:#15182e;
+  --bg:#f6f3ea; --surface:#ffffff; --ink:#15182e; --muted:#5b5e74; --line:#ddd9cd; --dot:#e2dfd4;
+  --accent:#1e2a5e; --accent-ink:#ffffff; --accent-soft:#e6e8f5; --pop:#b8862b; --on-pop:#15182e;
   --danger:#b3261e; --ok:#12704a; --gc:#232a6e; --on-gc:#ffffff;
   --font-serif:'Fraunces',Georgia,'Times New Roman',serif;
   --font-body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
@@ -284,6 +284,30 @@ footer{color:var(--muted);font-size:13px}
 .trow:hover .chev{transform:translateX(3px);opacity:1;color:var(--gc)}
 [dir="rtl"] .trow .chev{transform:scaleX(-1)}
 .guides .ghead h2,.pfeat h2{font-family:var(--font-serif)}
+
+.hero-pick{position:relative;width:100%;max-width:520px;margin:14px auto 0;padding:22px 16px;background:var(--surface);border:2px dashed #d9b86a;border-radius:18px;display:flex;flex-direction:column;align-items:center;gap:8px;box-shadow:0 18px 34px -26px rgba(30,42,94,.6)}
+.hero-pick.over{background:#fbf5e3;border-color:var(--pop)}
+.hp-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;background:#1e2a5e;color:#f5d58a;font:800 16px var(--font-head);border-radius:12px;padding:13px 26px;cursor:pointer;box-shadow:0 12px 22px -14px #1e2a5e}
+.hp-btn:hover{filter:brightness(1.12)}
+.hp-btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.hp-hint{font-size:13px;color:var(--muted)}
+.pickbar{width:100%;max-width:520px;margin:10px auto 0;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px}
+.pickbar .pn{font-weight:700;font-size:14px;word-break:break-all}
+.pickbar .pq{margin:2px 0 10px;font-size:13px;color:var(--muted)}
+.pickbar .pbs{display:flex;flex-wrap:wrap;gap:8px}
+.pickbar button{font:700 13px var(--font-body);padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.pickbar button:hover{border-color:#1e2a5e;background:#fbf5e3}
+.pickbar .px{margin-inline-start:auto;border:0;background:none;color:var(--muted)}
+.srch{width:100%;max-width:520px;margin:14px auto 0}
+.srch input{width:100%;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:500 15px var(--font-body)}
+.srch input:focus{outline:2px solid #1e2a5e;outline-offset:1px}
+.chips{width:100%;max-width:640px;box-sizing:border-box;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none;justify-content:flex-start}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font:700 13px var(--font-body);padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip[aria-pressed="true"]{background:#1e2a5e;color:#f5d58a;border-color:#1e2a5e}
+.sres{max-width:640px;margin:0 auto;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px}
+.sres .none{padding:16px;text-align:center;color:var(--muted)}
+.hero{padding-bottom:0}
 .site-foot{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:flex;flex-direction:column;gap:14px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px}
 .fcol{min-width:0}
@@ -389,7 +413,12 @@ footer{color:var(--muted);font-size:13px}
       <p class="hero-sub2" data-i="hero_sub">Your PDF helper, right in your pocket</p>
       <div class="hero-rule" aria-hidden="true"><i></i></div>
       <p class="hero-trust" data-i="foot_note1">Your files never leave this device. Nothing is uploaded.</p>
+      <div class="hero-pick" id="heropick"><label class="hp-btn"><input type="file" id="heroin" accept="application/pdf,.pdf,image/*"><span aria-hidden="true">&#8593;</span><span data-i="choose_pdf">Choose PDF</span></label><div class="hp-hint" data-i="drop_hint">or drop it here, then pick a tool</div></div>
+      <div class="pickbar" id="pickbar" hidden></div>
+      <div class="srch"><input id="srch" type="search" autocomplete="off" aria-label="Search tools"></div>
+      <div class="chips" id="chips" role="group"></div>
     </div>
+    <div class="sres" id="sres" hidden></div>
     <div class="cats" id="home-cats"></div>
     <section class="guides" id="guides" aria-labelledby="guides-h"></section>
   </section>
@@ -5361,6 +5390,53 @@ function paintHead(){
   const ds=document.getElementById('ph-desc'); if(ds) ds.textContent=(lang==='en'||!I18N[lang]['d_'+active])?TOOLS[active].desc:t('d_'+active);
   try{ document.title=toolTitle(active)+' | MASTER TOOL'; }catch(e){}
 }
+
+Object.assign(I18N.en,{choose_pdf:'Choose PDF',drop_hint:'or drop it here, then pick a tool',search_tools:'Search tools',no_tools:'No tools found',chip_all:'All',pick_q:'What do you want to do with this file?',pick_x:'Clear'});
+Object.assign(I18N.gu,{choose_pdf:'PDF પસંદ કરો',drop_hint:'અથવા અહીં છોડો, પછી ટૂલ પસંદ કરો',search_tools:'ટૂલ શોધો',no_tools:'કોઈ ટૂલ મળ્યું નહીં',chip_all:'બધા',pick_q:'આ ફાઇલનું તમે શું કરવા માંગો છો?',pick_x:'દૂર કરો'});
+Object.assign(I18N.hi,{choose_pdf:'PDF चुनें',drop_hint:'या यहां छोड़ें, फिर टूल चुनें',search_tools:'टूल खोजें',no_tools:'कोई टूल नहीं मिला',chip_all:'सभी',pick_q:'इस फ़ाइल के साथ क्या करना है?',pick_x:'हटाएं'});
+let homeFilter='all', pendingFiles=null, homeWired=false;
+function homeToolIds(){ const o=[]; HOME.forEach(([k,g,ids])=>ids.forEach(i=>{ if(TOOLS[i]&&!o.includes(i)) o.push(i); })); return o; }
+function sendFilesTo(id){
+  const files=pendingFiles; if(!files||!files.length) return;
+  location.hash='#'+id;
+  let tries=0; const tick=()=>{ const inp=document.querySelector('#panel .drop input.fileinput');
+    if(inp){ try{ const dt=new DataTransfer(); (inp.multiple?files:files.slice(0,1)).forEach(f=>dt.items.add(f)); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} return; }
+    if(++tries<30) setTimeout(tick,60); };
+  setTimeout(tick,80);
+}
+function showPick(files){
+  pendingFiles=files; const bar=document.getElementById('pickbar'); const f=files[0];
+  const isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name);
+  const ids=(isPdf?['compress','setsize','merge','split','pdf2word','editor','sign','watermark']:['img2pdf','imgconv']).filter(i=>TOOLS[i]);
+  bar.replaceChildren(h('div',{style:'display:flex;align-items:flex-start;gap:8px'},h('div',{},h('div',{class:'pn',text:files.length>1?files.length+' files':f.name}),h('div',{class:'pq',text:t('pick_q')})),h('button',{type:'button',class:'px',text:t('pick_x'),onclick:()=>{ pendingFiles=null; bar.hidden=true; }})),h('div',{class:'pbs'},ids.map(i=>h('button',{type:'button',text:t('t_'+i),onclick:()=>sendFilesTo(i)}))));
+  bar.hidden=false;
+}
+function applyHomeFilter(){
+  const q=(document.getElementById('srch').value||'').trim().toLowerCase(), sres=document.getElementById('sres');
+  if(q){
+    const hit=homeToolIds().filter(i=>(t('t_'+i)+' '+t('d_'+i)+' '+i).toLowerCase().includes(q));
+    sres.replaceChildren(...(hit.length?hit.map(trow):[h('div',{class:'none',text:t('no_tools')})])); sres.hidden=false; catsEl.hidden=true; return;
+  }
+  sres.hidden=true; catsEl.hidden=false;
+  catsEl.querySelectorAll('.cat').forEach(c=>{ c.hidden=!(homeFilter==='all'||(c.dataset.g===homeFilter&&!c.classList.contains('feat'))); });
+  document.querySelectorAll('#chips .chip').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.f===homeFilter)));
+}
+function paintHomeExtras(){
+  const srch=document.getElementById('srch'); srch.placeholder=t('search_tools'); srch.setAttribute('aria-label',t('search_tools'));
+  const gs=[]; HOME.forEach(([k,g])=>{ if(!gs.includes(g)&&g!=='Basic') gs.push(g); });
+  const chips=document.getElementById('chips');
+  chips.replaceChildren(h('button',{type:'button',class:'chip','data-f':'all',text:t('chip_all'),onclick:()=>{ homeFilter='all'; applyHomeFilter(); }}),...gs.map(g=>h('button',{type:'button',class:'chip','data-f':g,text:I18N[lang]['grp_'+g]||I18N.en['grp_'+g]||g,onclick:()=>{ homeFilter=g; applyHomeFilter(); }})));
+  if(!homeWired){ homeWired=true;
+    srch.addEventListener('input',applyHomeFilter);
+    const hp=document.getElementById('heropick'), hin=document.getElementById('heroin');
+    hin.addEventListener('click',()=>{ hin.value=''; });
+    hin.addEventListener('change',()=>{ const fs=[...hin.files]; if(fs.length) showPick(fs); });
+    ['dragenter','dragover'].forEach(n=>hp.addEventListener(n,e=>{ e.preventDefault(); hp.classList.add('over'); }));
+    ['dragleave','drop'].forEach(n=>hp.addEventListener(n,e=>{ e.preventDefault(); hp.classList.remove('over'); }));
+    hp.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files]; if(fs.length) showPick(fs); });
+  }
+  applyHomeFilter();
+}
 function renderShell(){
   document.documentElement.lang=lang; document.documentElement.dir=RTL[lang]?'rtl':'ltr';
   document.querySelectorAll('[data-i]').forEach(el=>{ el.textContent=t(el.dataset.i); });
@@ -5374,7 +5450,7 @@ function renderShell(){
     if(shown.length) catsEl.append(h('section',{class:'cat panel','data-g':g},h('h3',{},h('span',{class:'pn',text:t(nameKey)}),h('span',{class:'ct',text:String(shown.length)})),h('div',{class:'trows'},shown.map(trow),nameKey==='cat_compress'&&!ALL_FREE?plancard():null)));
     megaEl.append(h('div',{'data-g':g},h('h4',{text:t(nameKey)}),...ids.map(id=>h('a',{href:'#'+id,text:t('t_'+id)})),nameKey==='cat_compress'&&!ALL_FREE?h('a',{href:'#plans',class:'megaplan',text:t('plans_pricing')}):null));
   });
-  renderGuides(); buildFoot(); if(!modalEl.hidden) buildLangList(); paintHead(); updateBadge(); paintAuthBtn(); trDom(panel); trDom(document.getElementById('plan-badge'));
+  paintHomeExtras(); renderGuides(); buildFoot(); if(!modalEl.hidden) buildLangList(); paintHead(); updateBadge(); paintAuthBtn(); trDom(panel); trDom(document.getElementById('plan-badge'));
 }
 function setLang(c){ if(!I18N[c]) return; lang=c; store.set('pdfai.lang',c); renderShell(); if(active==='plans'||active==='legal'||active==='pricing'){ const y=window.scrollY,aid=active; active=null; show(aid); try{ window.scrollTo(0,y); }catch(e){} } }
 langBtn.addEventListener('click',openLang); langClose.addEventListener('click',closeLang);
