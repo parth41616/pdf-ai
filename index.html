@@ -14,17 +14,18 @@
 <body>
 <title>MASTER TOOL</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Bricolage+Grotesque:wght@600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: one column on a dotted desk. Each job (Basic, Convert, Edit, Optimize, Account) has its own colour that tints its chips, the panel edge and the main button. Marigold is the brand spark. */
 :root{
-  --bg:#eceefa; --surface:#ffffff; --ink:#171838; --muted:#585b80; --line:#d5d9ee; --dot:#cdd1ec;
-  --accent:#3338b5; --accent-ink:#ffffff; --accent-soft:#e3e5fb; --pop:#d97706; --on-pop:#171838;
-  --danger:#b3261e; --ok:#12704a; --gc:#3338b5; --on-gc:#ffffff;
+  --bg:#f4f2ec; --surface:#ffffff; --ink:#15182e; --muted:#5b5e74; --line:#ddd9cd; --dot:#e2dfd4;
+  --accent:#232a6e; --accent-ink:#ffffff; --accent-soft:#e6e8f5; --pop:#b8862b; --on-pop:#15182e;
+  --danger:#b3261e; --ok:#12704a; --gc:#232a6e; --on-gc:#ffffff;
+  --font-serif:'Fraunces',Georgia,'Times New Roman',serif;
   --font-body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --font-head:'Bricolage Grotesque','Plus Jakarta Sans',system-ui,sans-serif;
 }
-[data-g="Basic"]{--gc:#3338b5}
+[data-g="Basic"]{--gc:#232a6e}
 [data-g="Convert"]{--gc:#b8480a}
 [data-g="Edit"]{--gc:#a8205a}
 [data-g="Optimize"]{--gc:#12704a}
@@ -247,6 +248,42 @@ footer{color:var(--muted);font-size:13px}
 .more{margin-top:4px;background:none;border:0;color:var(--muted);font:500 14px var(--font-body);cursor:pointer;padding:6px 10px}
 .more:hover{color:var(--ink)}
 .cta b{font-weight:800}
+
+/* classic home: ivory, navy and gold; serif headings; tool panels with rows */
+.hero{padding:34px 0 8px;gap:12px}
+.hero .hero-title{font:700 clamp(30px,7vw,50px)/1.08 var(--font-serif);letter-spacing:-.02em;max-width:17ch;color:var(--ink)}
+.hero-sub2{font:600 clamp(16px,3.8vw,20px)/1.3 var(--font-serif);font-style:italic;color:var(--accent)}
+.hero-rule{display:flex;align-items:center;gap:10px;color:var(--pop);margin:4px 0 0}
+.hero-rule::before,.hero-rule::after{content:"";width:46px;height:1px;background:currentColor;opacity:.7}
+.hero-rule i{width:7px;height:7px;background:currentColor;transform:rotate(45deg)}
+.hero-trust{margin:2px 0 0;max-width:46ch;font-size:13.5px;color:var(--muted)}
+.cats{display:block;columns:2 330px;column-gap:18px}
+.cat.panel{break-inside:avoid;margin:0 0 18px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px 6px 8px;box-shadow:0 16px 34px -26px rgba(21,24,46,.55)}
+.cat.panel>h3{margin:0;padding:14px 14px 10px;font:700 18px var(--font-serif);letter-spacing:-.005em;text-transform:none;color:var(--ink);justify-content:space-between;border-bottom:1px solid var(--line)}
+.cat.panel>h3::before{display:none}
+.cat.panel>h3 .pn{display:flex;align-items:center;gap:10px}
+.cat.panel>h3 .pn::before{content:"";width:4px;height:20px;border-radius:2px;background:var(--gc)}
+.cat.panel>h3 .ct{font:600 12px var(--font-body);color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.cat.feat{break-inside:avoid;margin:0 0 22px;column-span:all}
+.cat.feat>h3{margin:0 0 12px;font:700 22px var(--font-serif);text-transform:none;letter-spacing:-.01em;color:var(--ink)}
+.cat.feat>h3::before{width:4px;height:22px;border-radius:2px;transform:none;background:var(--pop)}
+.cat.feat .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:640px){.cat.feat .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cat.feat .tcard{padding:16px;border-radius:16px;box-shadow:0 14px 28px -22px rgba(21,24,46,.5);transition:transform .15s,border-color .15s}
+.cat.feat .tcard:hover{transform:translateY(-2px)}
+.trows{display:flex;flex-direction:column}
+.trow{display:flex;align-items:center;gap:12px;padding:11px 10px;border-radius:12px;text-decoration:none;color:var(--ink);min-width:0}
+.trow+.trow{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.trow:hover{background:color-mix(in srgb,var(--gc) 7%,var(--surface))}
+.trow:focus-visible{outline:2px solid var(--gc);outline-offset:-2px}
+.trow .ico{flex:none;width:38px;height:38px;border-radius:11px;background:color-mix(in srgb,var(--gc) 13%,var(--surface));color:var(--gc);display:grid;place-items:center;font:800 12px var(--font-head)}
+.trow .tx{flex:1;min-width:0}
+.trow h4{margin:0;font:700 15px var(--font-body);letter-spacing:-.005em}
+.trow p{margin:1px 0 0;color:var(--muted);font-size:12.5px;line-height:1.35}
+.trow .chev{flex:none;color:var(--muted);font-size:20px;line-height:1;opacity:.6;transition:transform .15s,opacity .15s}
+.trow:hover .chev{transform:translateX(3px);opacity:1;color:var(--gc)}
+[dir="rtl"] .trow .chev{transform:scaleX(-1)}
+.guides .ghead h2,.pfeat h2{font-family:var(--font-serif)}
 .site-foot{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:flex;flex-direction:column;gap:14px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px}
 .fcol{min-width:0}
@@ -350,6 +387,8 @@ footer{color:var(--muted);font-size:13px}
     <div class="hero">
       <h2 class="hero-title" data-i="hero_title">Every PDF task, right on your device</h2>
       <p class="hero-sub2" data-i="hero_sub">Your PDF helper, right in your pocket</p>
+      <div class="hero-rule" aria-hidden="true"><i></i></div>
+      <p class="hero-trust" data-i="foot_note1">Your files never leave this device. Nothing is uploaded.</p>
     </div>
     <div class="cats" id="home-cats"></div>
     <section class="guides" id="guides" aria-labelledby="guides-h"></section>
@@ -5265,6 +5304,7 @@ const HOME=[
 ];
 const plancard=()=>h('a',{class:'tcard plancard','data-g':'Account',href:'#plans'},h('span',{class:'thead'},h('span',{class:'ico','aria-hidden':'true',text:'\u2605'}),h('h4',{text:t('plans_pricing')})),h('p',{text:t('d_plans')}));
 const POPULAR=['compress','merge','split','pdf2word','setsize','sign'];
+const trow=id=>h('a',{class:'trow','data-g':gOf[id],href:'#'+id},h('span',{class:'ico','aria-hidden':'true',text:ICON[id]||'•'}),h('span',{class:'tx'},h('h4',{text:t('t_'+id)}),h('p',{text:t('d_'+id)})),h('span',{class:'chev','aria-hidden':'true',text:'\u203a'}));
 const tcard=id=>h('a',{class:'tcard','data-g':gOf[id],href:'#'+id},h('span',{class:'thead'},h('span',{class:'ico','aria-hidden':'true',text:ICON[id]||'•'}),h('h4',{text:t('t_'+id)}),null),h('p',{text:t('d_'+id)}));
 /* ---------- how-to guides ---------- */
 const GUIDES=[
@@ -5328,9 +5368,10 @@ function renderShell(){
   document.querySelectorAll('.group').forEach(g=>{ const gl=g.querySelector('.gl'); if(gl) gl.textContent=t('grp_'+g.dataset.g); });
   Object.entries(chips).forEach(([id,c])=>{ c.textContent=t('t_'+id); });
   catsEl.replaceChildren(); megaEl.replaceChildren();
-  catsEl.append(h('section',{class:'cat','data-g':'Basic'},h('h3',{text:t('popular')}),h('div',{class:'cards'},POPULAR.map(tcard))));
+  catsEl.append(h('section',{class:'cat feat','data-g':'Basic'},h('h3',{text:t('popular')}),h('div',{class:'cards'},POPULAR.map(tcard))));
   HOME.forEach(([nameKey,g,ids])=>{
-    catsEl.append(h('section',{class:'cat','data-g':g},h('h3',{text:t(nameKey)}),h('div',{class:'cards'},ids.map(tcard),nameKey==='cat_compress'&&!ALL_FREE?plancard():null)));
+    const shown=ids.filter(i=>!POPULAR.includes(i));
+    if(shown.length) catsEl.append(h('section',{class:'cat panel','data-g':g},h('h3',{},h('span',{class:'pn',text:t(nameKey)}),h('span',{class:'ct',text:String(shown.length)})),h('div',{class:'trows'},shown.map(trow),nameKey==='cat_compress'&&!ALL_FREE?plancard():null)));
     megaEl.append(h('div',{'data-g':g},h('h4',{text:t(nameKey)}),...ids.map(id=>h('a',{href:'#'+id,text:t('t_'+id)})),nameKey==='cat_compress'&&!ALL_FREE?h('a',{href:'#plans',class:'megaplan',text:t('plans_pricing')}):null));
   });
   renderGuides(); buildFoot(); if(!modalEl.hidden) buildLangList(); paintHead(); updateBadge(); paintAuthBtn(); trDom(panel); trDom(document.getElementById('plan-badge'));
