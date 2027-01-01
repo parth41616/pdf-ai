@@ -896,7 +896,7 @@ TOOLS.split={title:'Split or extract',desc:'Pull out chosen pages, or split the 
 }};
 
 TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF, one image per page.',build(root){
-  const items=[]; const status=h('p',{class:'status','aria-live':'polite'}); const list=h('div',{class:'list'});
+  const items=[]; const status=h('p',{class:'status','aria-live':'polite'}); const list=h('div',{class:'list'}); const countEl=h('p',{class:'muted small'});
   const size=selectField('Page size',[['fit','Same as image'],['a4','A4'],['letter','US Letter']],'a4'); size.input.addEventListener('change',()=>render());
   const margin=selectField('Margin',[['0','None'],['18','Small'],['36','Medium']],'18');
   const autoSel=selectField('Auto page detection',[['off','Off'],['orig','On: find the page and straighten it'],['color','On + clean colour'],['gray','On + grey'],['bw','On + black and white (best for text)']],'off');
@@ -915,7 +915,7 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
         iconBtn('↑','Move up',()=>move(i,-1),i===0),iconBtn('↓','Move down',()=>move(i,1),i===items.length-1),
         iconBtn('✕','Remove',()=>{ URL.revokeObjectURL(it.url); items.splice(i,1); render(); }));
     }));
-    btn.disabled=!items.length;
+    btn.disabled=!items.length; moreBtn.hidden=!items.length; countEl.textContent=items.length?items.length+(items.length===1?' image added':' images added'):'';
   }
   async function embeddable(file){
     const head=new Uint8Array(await file.slice(0,4).arrayBuffer());
@@ -928,11 +928,16 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     const blob=await toBlob(c,jpeg?'image/jpeg':'image/png',0.92);
     return {type:jpeg?'jpg':'png',bytes:new Uint8Array(await blob.arrayBuffer())};
   }
-  const dz=dropzone({kind:'image',multiple:true,label:'Add images',hint:'JPG, PNG, WebP, GIF. Or drop them here.',onFiles:fs=>{
+  const addImgs=fs=>{
     const added=fs.map(f=>{ const it={file:f,url:URL.createObjectURL(f),orient:'auto',fit:'fit',rot:0,w:0,h:0}; items.push(it); return it; }); render();
     added.forEach(async it=>{ try{ const b=await createImageBitmap(it.file); it.w=b.width; it.h=b.height; if(b.close) b.close(); render(); }catch(e){} });
     setStatus(status,'Added '+fs.length+' image'+(fs.length===1?'':'s')+'.','ok');
-  }});
+  };
+  const dz=dropzone({kind:'image',multiple:true,label:'Add images',hint:'JPG, PNG, WebP, GIF. Or drop them here.',onFiles:addImgs});
+  const moreIn=h('input',{type:'file',class:'fileinput',accept:'image/*',multiple:true});
+  moreIn.addEventListener('click',()=>{ moreIn.value=''; });
+  moreIn.addEventListener('change',()=>{ const fs=[...moreIn.files]; if(fs.length) addImgs(fs); });
+  const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add more images'}));
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create(); const m=+margin.input.value; const auto=autoSel.input.value; let found=0; autoInfo.textContent='';
     for(let i=0;i<items.length;i++){
@@ -966,7 +971,7 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     await saveDoc(status,'images.pdf',out);
     if(auto!=='off') autoInfo.textContent='Page edges found on '+found+' of '+items.length+' image'+(items.length===1?'':'s')+'. The others were kept as they are.';
   }));
-  root.append(dz,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},btn),status,autoInfo);
+  root.append(dz,countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
 }};
 
 TOOLS.pdf2img={title:'PDF to images',desc:'Save pages as PNG or JPG pictures. Several pages come as one ZIP.',build(root){
