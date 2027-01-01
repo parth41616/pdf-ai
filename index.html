@@ -935,21 +935,16 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     added.forEach(async it=>{ try{ const b=await createImageBitmap(it.file); it.w=b.width; it.h=b.height; if(b.close) b.close(); render(); }catch(e){} });
     setStatus(status,'Added '+fs.length+' image'+(fs.length===1?'':'s')+'.','ok');
   };
-  const mkMenu=()=>{
-    const galIn=h('input',{type:'file',class:'fileinput',accept:'image/*',multiple:true}), camIn=h('input',{type:'file',class:'fileinput',accept:'image/*',capture:'environment'});
-    const menu=h('div',{class:'pickmenu',hidden:true},h('label',{class:'btn addmore'},camIn,h('span',{text:'📷 Camera'})),h('label',{class:'btn addmore'},galIn,h('span',{text:'🖼 Gallery'})));
-    [galIn,camIn].forEach(inp=>{ inp.addEventListener('click',()=>{ inp.value=''; }); inp.addEventListener('change',()=>{ const fs=[...inp.files]; menu.hidden=true; if(fs.length){ addImgs(fs); if(inp===camIn) setStatus(status,'Photo added. Tap "Add more images" > Camera for the next page.','ok'); } }); });
-    return menu;
-  };
-  const menu1=mkMenu(), menu2=mkMenu();
+  /* the accept list mixes images with PDF on purpose: on Android that makes the phone show its own "Choose an action" sheet (Camera / Photos and videos). Anything that is not a picture is ignored. */
+  const isImg=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name);
+  const takeFiles=fs=>{ const imgs=fs.filter(isImg); if(!imgs.length){ setStatus(status,'Please choose photos (JPG, PNG, WebP). PDFs are not used here.','err'); return; } addImgs(imgs); };
+  const mkIn=()=>{ const i=h('input',{type:'file',class:'fileinput',accept:'image/*,application/pdf,.pdf',multiple:true}); i.addEventListener('click',()=>{ i.value=''; }); i.addEventListener('change',()=>{ const fs=[...i.files]; if(fs.length) takeFiles(fs); }); return i; };
   const t1=h('strong',{text:'Add images'}), t2=h('span',{class:'muted small',text:'Tap to choose Camera or Gallery. Or drop images here.'});
-  const dz=h('div',{class:'drop',role:'button',tabindex:'0','aria-label':'Add images'},t1,t2);
-  const toggle=m=>{ m.hidden=!m.hidden; };
-  dz.addEventListener('click',()=>toggle(menu1)); dz.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(menu1); } });
+  const dz=h('label',{class:'drop'},mkIn(),t1,t2);
   ['dragenter','dragover'].forEach(n=>dz.addEventListener(n,e=>{ e.preventDefault(); dz.classList.add('over'); }));
   ['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{ e.preventDefault(); dz.classList.remove('over'); }));
-  dz.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')); if(fs.length) addImgs(fs); });
-  const moreBtn=h('button',{class:'btn addmore',type:'button',hidden:true,text:'+ Add more images'}); moreBtn.addEventListener('click',()=>toggle(menu2));
+  dz.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files]; if(fs.length) takeFiles(fs); });
+  const moreBtn=h('label',{class:'btn addmore',hidden:true},mkIn(),h('span',{text:'+ Add more images'}));
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create(); const m=+margin.input.value; const auto=autoSel.input.value; let found=0; autoInfo.textContent='';
     for(let i=0;i<items.length;i++){
@@ -983,7 +978,7 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     await saveDoc(status,'images.pdf',out);
     if(auto!=='off') autoInfo.textContent='Page edges found on '+found+' of '+items.length+' image'+(items.length===1?'':'s')+'. The others were kept as they are.';
   }));
-  root.append(dz,menu1,countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),menu2,h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
+  root.append(dz,countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
 }};
 
 TOOLS.pdf2img={title:'PDF to images',desc:'Save pages as PNG or JPG pictures. Several pages come as one ZIP.',build(root){
