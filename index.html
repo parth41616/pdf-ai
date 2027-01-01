@@ -306,6 +306,8 @@ footer{color:var(--muted);font-size:13px}
 .chip{flex:none;font:700 13px var(--font-body);padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
 .chip[aria-pressed="true"]{background:#1e2a5e;color:#f5d58a;border-color:#1e2a5e}
 .sres{max-width:640px;margin:0 auto;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px}
+.pickmenu{display:flex;gap:10px;margin:10px 0}
+.pickmenu .btn{flex:1;text-align:center;justify-content:center;padding:14px 10px;font-weight:800}
 .imgopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .imgopts select{font:600 12px var(--font-body);padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
 .imgopts .btn{padding:6px 10px;font-size:12px}
@@ -933,15 +935,21 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     added.forEach(async it=>{ try{ const b=await createImageBitmap(it.file); it.w=b.width; it.h=b.height; if(b.close) b.close(); render(); }catch(e){} });
     setStatus(status,'Added '+fs.length+' image'+(fs.length===1?'':'s')+'.','ok');
   };
-  const dz=dropzone({kind:'image',multiple:true,label:'Add images',hint:'JPG, PNG, WebP, GIF. Or drop them here.',onFiles:addImgs});
-  const moreIn=h('input',{type:'file',class:'fileinput',accept:'image/*',multiple:true});
-  moreIn.addEventListener('click',()=>{ moreIn.value=''; });
-  moreIn.addEventListener('change',()=>{ const fs=[...moreIn.files]; if(fs.length) addImgs(fs); });
-  const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add more images'}));
-  const camIn=h('input',{type:'file',class:'fileinput',accept:'image/*',capture:'environment'});
-  camIn.addEventListener('click',()=>{ camIn.value=''; });
-  camIn.addEventListener('change',()=>{ const fs=[...camIn.files]; if(fs.length){ addImgs(fs); setStatus(status,'Photo added. Tap "Take a photo" again for the next page, then "Create PDF".','ok'); } });
-  const camBtn=h('label',{class:'btn addmore'},camIn,h('span',{text:'📷 Take a photo'}));
+  const mkMenu=()=>{
+    const galIn=h('input',{type:'file',class:'fileinput',accept:'image/*',multiple:true}), camIn=h('input',{type:'file',class:'fileinput',accept:'image/*',capture:'environment'});
+    const menu=h('div',{class:'pickmenu',hidden:true},h('label',{class:'btn addmore'},camIn,h('span',{text:'📷 Camera'})),h('label',{class:'btn addmore'},galIn,h('span',{text:'🖼 Gallery'})));
+    [galIn,camIn].forEach(inp=>{ inp.addEventListener('click',()=>{ inp.value=''; }); inp.addEventListener('change',()=>{ const fs=[...inp.files]; menu.hidden=true; if(fs.length){ addImgs(fs); if(inp===camIn) setStatus(status,'Photo added. Tap "Add more images" > Camera for the next page.','ok'); } }); });
+    return menu;
+  };
+  const menu1=mkMenu(), menu2=mkMenu();
+  const t1=h('strong',{text:'Add images'}), t2=h('span',{class:'muted small',text:'Tap to choose Camera or Gallery. Or drop images here.'});
+  const dz=h('div',{class:'drop',role:'button',tabindex:'0','aria-label':'Add images'},t1,t2);
+  const toggle=m=>{ m.hidden=!m.hidden; };
+  dz.addEventListener('click',()=>toggle(menu1)); dz.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(menu1); } });
+  ['dragenter','dragover'].forEach(n=>dz.addEventListener(n,e=>{ e.preventDefault(); dz.classList.add('over'); }));
+  ['dragleave','drop'].forEach(n=>dz.addEventListener(n,e=>{ e.preventDefault(); dz.classList.remove('over'); }));
+  dz.addEventListener('drop',e=>{ const fs=[...e.dataTransfer.files].filter(f=>f.type.startsWith('image/')); if(fs.length) addImgs(fs); });
+  const moreBtn=h('button',{class:'btn addmore',type:'button',hidden:true,text:'+ Add more images'}); moreBtn.addEventListener('click',()=>toggle(menu2));
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create(); const m=+margin.input.value; const auto=autoSel.input.value; let found=0; autoInfo.textContent='';
     for(let i=0;i<items.length;i++){
@@ -975,7 +983,7 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     await saveDoc(status,'images.pdf',out);
     if(auto!=='off') autoInfo.textContent='Page edges found on '+found+' of '+items.length+' image'+(items.length===1?'':'s')+'. The others were kept as they are.';
   }));
-  root.append(dz,h('div',{class:'actions'},camBtn),countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
+  root.append(dz,menu1,countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),menu2,h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
 }};
 
 TOOLS.pdf2img={title:'PDF to images',desc:'Save pages as PNG or JPG pictures. Several pages come as one ZIP.',build(root){
@@ -5451,7 +5459,7 @@ function homeToolIds(){ const o=[]; HOME.forEach(([k,g,ids])=>ids.forEach(i=>{ i
 function sendFilesTo(id){
   const files=pendingFiles; if(!files||!files.length) return;
   location.hash='#'+id;
-  let tries=0; const tick=()=>{ const inp=document.querySelector('#panel .drop input.fileinput');
+  let tries=0; const tick=()=>{ const inp=document.querySelector('#panel .drop input.fileinput')||document.querySelector('#panel .pickmenu input:not([capture])');
     if(inp){ try{ const dt=new DataTransfer(); (inp.multiple?files:files.slice(0,1)).forEach(f=>dt.items.add(f)); inp.files=dt.files; inp.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} return; }
     if(++tries<30) setTimeout(tick,60); };
   setTimeout(tick,80);
