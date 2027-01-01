@@ -306,6 +306,9 @@ footer{color:var(--muted);font-size:13px}
 .chip{flex:none;font:700 13px var(--font-body);padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
 .chip[aria-pressed="true"]{background:#1e2a5e;color:#f5d58a;border-color:#1e2a5e}
 .sres{max-width:640px;margin:0 auto;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px}
+.imgopts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.imgopts select{font:600 12px var(--font-body);padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:100%}
+.imgopts .btn{padding:6px 10px;font-size:12px}
 .sres .none{padding:16px;text-align:center;color:var(--muted)}
 .hero{padding-bottom:0}
 .site-foot{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:flex;flex-direction:column;gap:14px}
@@ -740,35 +743,60 @@ function secPicker(status,onLoaded){
 /* ---------- tools ---------- */
 const TOOLS={};
 
-TOOLS.merge={title:'Merge PDFs',desc:'Combine several PDFs into one file. Use the arrows to set the order.',build(root){
+TOOLS.merge={title:'Merge PDFs',desc:'Combine PDFs and photos into one file. Use the arrows to set the order. For a photo you can choose the page direction and how it fits.',build(root){
   const files=[]; const status=h('p',{class:'status','aria-live':'polite'}); const list=h('div',{class:'list'});
   const btn=h('button',{class:'btn primary',type:'button',disabled:true,text:'Merge PDFs'});
   const move=(i,d)=>{ const j=i+d; [files[i],files[j]]=[files[j],files[i]]; render(); };
   function render(){
-    list.replaceChildren(...files.map((f,i)=>h('div',{class:'row'},
-      h('div',{class:'grow'},h('div',{class:'name',text:f.name+'.pdf'}),h('div',{class:'muted small',text:f.pages+(f.pages===1?' page':' pages')+' · '+fmt(f.size)})),
-      iconBtn('↑','Move up',()=>move(i,-1),i===0),iconBtn('↓','Move down',()=>move(i,1),i===files.length-1),
-      iconBtn('✕','Remove',()=>{ files.splice(i,1); render(); }))));
-    btn.disabled=files.length<2; moreBtn.hidden=!files.length; countEl.textContent=files.length?files.length+(files.length===1?' PDF added':' PDFs added'):'';
-    if(files.length<2) setStatus(status,files.length?'Add at least one more PDF.':'');
+    list.replaceChildren(...files.map((f,i)=>{
+      const mv=[iconBtn('↑','Move up',()=>move(i,-1),i===0),iconBtn('↓','Move down',()=>move(i,1),i===files.length-1),iconBtn('✕','Remove',()=>{ files.splice(i,1); render(); })];
+      if(!f.img) return h('div',{class:'row'},h('div',{class:'grow'},h('div',{class:'name',text:f.name+'.pdf'}),h('div',{class:'muted small',text:f.pages+(f.pages===1?' page':' pages')+' · '+fmt(f.size)})),...mv);
+      const opt=(key,label,pairs)=>{ const sel=h('select',{'aria-label':label},pairs.map(([v,tx])=>h('option',{value:v,text:tx}))); sel.value=f[key]; sel.addEventListener('change',()=>{ f[key]=sel.value; }); return sel; };
+      const orient=opt('orient','Page direction',[['auto','Page: match photo'],['portrait','Page: portrait'],['landscape','Page: landscape']]);
+      const fit=opt('fit','How the photo fits',[['fit','Fit whole photo'],['fill','Fill the page']]);
+      const rot=h('button',{type:'button',class:'btn',text:'Rotate ↻','aria-label':'Rotate photo'}); rot.addEventListener('click',()=>{ f.rot=(f.rot+90)%360; render(); });
+      return h('div',{class:'row'},h('img',{src:f.thumb,alt:'',style:'width:46px;height:46px;object-fit:cover;border-radius:8px;flex:none;transform:rotate('+f.rot+'deg)'}),
+        h('div',{class:'grow'},h('div',{class:'name',text:f.name}),h('div',{class:'muted small',text:'Photo · '+f.w+'×'+f.h+' · '+(f.w>=f.h?'horizontal':'vertical')+' · '+fmt(f.size)}),h('div',{class:'imgopts'},orient,fit,rot)),...mv);
+    }));
+    const nImg=files.filter(f=>f.img).length;
+    btn.disabled=files.length<2; moreBtn.hidden=!files.length; countEl.textContent=files.length?files.length+(files.length===1?' file added':' files added')+(nImg?' ('+nImg+(nImg===1?' photo':' photos')+')':''):'';
+    if(files.length<2) setStatus(status,files.length?'Add at least one more PDF or photo.':'');
   }
   const addFiles=async fs=>{
     for(const f of fs){
-      try{ setStatus(status,'Opening '+f.name+'…'); files.push(await openPdfFile(f)); setStatus(status,''); }
+      try{
+        setStatus(status,'Opening '+f.name+'…');
+        if(f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name)){
+          let bmp; try{ bmp=await createImageBitmap(f); }catch(e){ throw new Error('Cannot read this photo. Try a JPG or PNG.'); }
+          const k=Math.min(1,120/Math.max(bmp.width,bmp.height)), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
+          c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); const it={img:true,file:f,name:f.name,size:f.size,w:bmp.width,h:bmp.height,thumb:c.toDataURL('image/jpeg',0.7),orient:'auto',fit:'fit',rot:0}; if(bmp.close) bmp.close(); files.push(it);
+        }else files.push(await openPdfFile(f));
+        setStatus(status,'');
+      }
       catch(e){ setStatus(status,f.name+': '+e.message,'err'); }
     }
     render();
   };
-  const dz=dropzone({kind:'pdf',multiple:true,label:'Add PDFs',onFiles:addFiles});
-  const moreIn=h('input',{type:'file',class:'fileinput',accept:'application/pdf,.pdf',multiple:true});
+  const dz=dropzone({kind:'ocr',multiple:true,label:'Add PDFs or photos',onFiles:addFiles});
+  const moreIn=h('input',{type:'file',class:'fileinput',accept:'application/pdf,.pdf,image/*',multiple:true});
   moreIn.addEventListener('click',()=>{ moreIn.value=''; });
   moreIn.addEventListener('change',()=>{ const fs=[...moreIn.files]; if(fs.length) addFiles(fs); });
-  const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add another PDF'})); const countEl=h('p',{class:'muted small'});
+  const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add another PDF or photo'})); const countEl=h('p',{class:'muted small'});
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create();
     for(let i=0;i<files.length;i++){
       setStatus(status,'Merging file '+(i+1)+' of '+files.length+'…'); await tick();
-      const src=await loadLib(files[i].bytes);
+      const fi=files[i];
+      if(fi.img){
+        const bmp=await createImageBitmap(fi.file); const sw=fi.rot%180?bmp.height:bmp.width, sh=fi.rot%180?bmp.width:bmp.height;
+        const k=Math.min(1,3000/Math.max(sw,sh)), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(sw*k)); c.height=Math.max(1,Math.round(sh*k));
+        const cx=c.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,c.width,c.height); cx.translate(c.width/2,c.height/2); cx.rotate(fi.rot*Math.PI/180); cx.scale(k,k); cx.drawImage(bmp,-bmp.width/2,-bmp.height/2); if(bmp.close) bmp.close();
+        const img=await out.embedJpg(new Uint8Array(await (await toBlob(c,'image/jpeg',0.92)).arrayBuffer())); c.width=c.height=0;
+        const land=fi.orient==='landscape'||(fi.orient==='auto'&&sw>sh); const pw=land?841.89:595.28, ph=land?595.28:841.89, m=fi.fit==='fit'?18:0;
+        const sc=fi.fit==='fill'?Math.max(pw/sw,ph/sh):Math.min((pw-2*m)/sw,(ph-2*m)/sh); const w=sw*sc, hh=sh*sc;
+        out.addPage([pw,ph]).drawImage(img,{x:(pw-w)/2,y:(ph-hh)/2,width:w,height:hh}); continue;
+      }
+      const src=await loadLib(fi.bytes);
       (await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p));
     }
     tidyDoc(out); const bytes=await out.save(); const blob=pdfBlob(bytes); const pc=out.getPageCount();
