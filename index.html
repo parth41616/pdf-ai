@@ -938,6 +938,10 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
   moreIn.addEventListener('click',()=>{ moreIn.value=''; });
   moreIn.addEventListener('change',()=>{ const fs=[...moreIn.files]; if(fs.length) addImgs(fs); });
   const moreBtn=h('label',{class:'btn addmore',hidden:true},moreIn,h('span',{text:'+ Add more images'}));
+  const camIn=h('input',{type:'file',class:'fileinput',accept:'image/*',capture:'environment'});
+  camIn.addEventListener('click',()=>{ camIn.value=''; });
+  camIn.addEventListener('change',()=>{ const fs=[...camIn.files]; if(fs.length){ addImgs(fs); setStatus(status,'Photo added. Tap "Take a photo" again for the next page, then "Create PDF".','ok'); } });
+  const camBtn=h('label',{class:'btn addmore'},camIn,h('span',{text:'📷 Take a photo'}));
   btn.addEventListener('click',()=>guarded(btn,status,async()=>{
     const out=await PDFDocument.create(); const m=+margin.input.value; const auto=autoSel.input.value; let found=0; autoInfo.textContent='';
     for(let i=0;i<items.length;i++){
@@ -971,7 +975,7 @@ TOOLS.img2pdf={title:'Images to PDF',desc:'Turn photos and pictures into one PDF
     await saveDoc(status,'images.pdf',out);
     if(auto!=='off') autoInfo.textContent='Page edges found on '+found+' of '+items.length+' image'+(items.length===1?'':'s')+'. The others were kept as they are.';
   }));
-  root.append(dz,countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
+  root.append(dz,h('div',{class:'actions'},camBtn),countEl,list,h('div',{class:'fields'},size.node,margin.node,autoSel.node),h('div',{class:'actions'},moreBtn,btn),status,autoInfo);
 }};
 
 TOOLS.pdf2img={title:'PDF to images',desc:'Save pages as PNG or JPG pictures. Several pages come as one ZIP.',build(root){
